@@ -107,7 +107,7 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
     // Billing & Recurring
     const [vatIncluded, setVatIncluded] = React.useState(true)
     const [isRecurring, setIsRecurring] = React.useState(false)
-    const [recurringFrequency, setRecurringFrequency] = React.useState<"monthly" | "yearly">("monthly")
+    const [recurringFrequency, setRecurringFrequency] = React.useState<"weekly" | "monthly" | "yearly">("monthly")
     const [recurringEndDate, setRecurringEndDate] = React.useState("")
     const [items, setItems] = React.useState<ExpenseItem[]>([
         { id: "1", description: "", amount: 0, quantity: 1, unitPrice: 0, category: "Material", projectId: defaultProjectId }
@@ -1409,7 +1409,19 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
                                                                 <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
                                                                     รอบการลงซ้ำ
                                                                 </label>
-                                                                <div className="grid grid-cols-2 gap-1.5 p-1 bg-background rounded-lg border border-border">
+                                                                <div className="grid grid-cols-3 gap-1 p-1 bg-background rounded-lg border border-border">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setRecurringFrequency("weekly")}
+                                                                        className={cn(
+                                                                            "py-1.5 px-2 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                                                                            recurringFrequency === "weekly"
+                                                                                ? "bg-primary text-primary-foreground shadow-xs"
+                                                                                : "text-muted-foreground hover:text-foreground"
+                                                                        )}
+                                                                    >
+                                                                        รายสัปดาห์
+                                                                    </button>
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setRecurringFrequency("monthly")}
@@ -1453,9 +1465,11 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
                                                         <p className="text-[11px] text-primary font-medium flex items-center gap-1.5">
                                                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                                                             <span>
-                                                                {recurringFrequency === "monthly"
-                                                                    ? `ระบบจะสร้างรายการให้อัตโนมัติทุกวันที่ ${Number((date || "").split("-")[2]) || 1} ของเดือน (รอบถัดไป: ${getNextRecurringDate(date, "monthly")})`
-                                                                    : `ระบบจะสร้างรายการให้อัตโนมัติทุกปี (รอบถัดไป: ${getNextRecurringDate(date, "yearly")})`
+                                                                {recurringFrequency === "weekly"
+                                                                    ? `ระบบจะสร้างงวดถัดไปล่วงหน้าให้ทันทีทุก 7 วัน (รอบถัดไป: ${getNextRecurringDate(date, "weekly")})`
+                                                                    : recurringFrequency === "monthly"
+                                                                        ? `ระบบจะสร้างงวดถัดไปล่วงหน้าให้ทันทีทุกวันที่ ${Number((date || "").split("-")[2]) || 1} ของเดือน (รอบถัดไป: ${getNextRecurringDate(date, "monthly")})`
+                                                                        : `ระบบจะสร้างงวดถัดไปล่วงหน้าให้ทันทีทุกปี (รอบถัดไป: ${getNextRecurringDate(date, "yearly")})`
                                                                 }
                                                             </span>
                                                         </p>

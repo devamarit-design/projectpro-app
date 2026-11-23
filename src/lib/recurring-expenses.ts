@@ -1,5 +1,7 @@
 import type { Expense } from "@/context/project-context"
 
+export type RecurringFrequency = "weekly" | "monthly" | "yearly"
+
 export interface DueRecurringEntry {
     deterministicId: string
     template: Expense
@@ -21,12 +23,18 @@ function formatYMD(year: number, month: number, day: number): string {
     return `${year}-${pad2(month)}-${pad2(clampedDay)}`
 }
 
+function addDaysYMD(ymd: string, days: number): string {
+    const [y, m, d] = ymd.split("-").map(Number)
+    const dt = new Date(y, m - 1, d + days)
+    return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`
+}
+
 /**
  * Returns the next scheduled date (YYYY-MM-DD) after `baseDate` for previewing in UI.
  */
 export function getNextRecurringDate(
     baseDate: string,
-    frequency: "monthly" | "yearly",
+    frequency: RecurringFrequency,
     recurringDay?: number
 ): string {
     const parts = (baseDate || "").split("-").map(Number)
@@ -35,6 +43,11 @@ export function getNextRecurringDate(
         return formatYMD(now.getFullYear(), now.getMonth() + 2, now.getDate())
     }
     const [year, month, day] = parts
+
+    if (frequency === "weekly") {
+        return addDaysYMD(baseDate, 7)
+    }
+
     const targetDay = recurringDay || day
 
     if (frequency === "yearly") {
@@ -47,7 +60,8 @@ export function getNextRecurringDate(
 }
 
 /**
- * Computes all due recurring expense entries up to `todayISO` that do not yet exist in `expenses`.
+ * Computes all due recurring expense entries up to `todayISO` PLUS 1 upcoming period in advance
+ * so users can see and estimate the next scheduled expense ahead of time.
  * Uses deterministic IDs (`rec_${template.id}_${periodKey}`) so concurrent clients never create duplicates.
  */
 export function getDueRecurringEntries(
@@ -78,20 +92,43 @@ export function getDueRecurringEntries(
     )
 
     for (const tpl of templates) {
-        const freq: "monthly" | "yearly" = tpl.recurringFrequency || "monthly"
+        const freq: RecurringFrequency = tpl.recurringFrequency || "monthly"
         const parts = tpl.date.split("-").map(Number)
         if (parts.length !== 3 || parts.some(isNaN)) continue
         const [startY, startM, startD] = parts
         const targetDay = tpl.recurringDay || startD
         const endDate = tpl.recurringEndDate || ""
 
-        // Step forward from the period AFTER the template's own date, max 12 periods per run
+        if (freq === "weekly") {
+            let curDate = addDaysYMD(tpl.date, 7)
+            for (let step = 0; step < 24; step++) {
+                if (endDate && curDate > endDate) break
+
+                const periodKey = curDate
+                const deterministicId = `rec_${tpl.id}_${periodKey}`
+
+                if (!existingIds.has(deterministicId) && !existingSourcePeriods.has(`${tpl.id}__${periodKey}`)) {
+                    due.push({
+                        deterministicId,
+                        template: tpl,
+                        periodKey,
+                        dueDate: curDate
+                    })
+                }
+
+                // Pre-generate 1 upcoming period in advance, then stop
+                if (curDate > today) break
+                curDate = addDaysYMD(curDate, 7)
+            }
+            continue
+        }
+
+        // Monthly / Yearly: step forward from the period AFTER the template's own date
         let curY = freq === "yearly" ? startY + 1 : (startM === 12 ? startY + 1 : startY)
         let curM = freq === "yearly" ? startM : (startM === 12 ? 1 : startM + 1)
 
-        for (let step = 0; step < 12; step++) {
+        for (let step = 0; step < 18; step++) {
             const dueDate = formatYMD(curY, curM, targetDay)
-            if (dueDate > today) break
             if (endDate && dueDate > endDate) break
 
             const periodKey = freq === "yearly" ? `${curY}` : `${curY}-${pad2(curM)}`
@@ -105,6 +142,9 @@ export function getDueRecurringEntries(
                     dueDate
                 })
             }
+
+            // Pre-generate 1 upcoming period in advance, then stop
+            if (dueDate > today) break
 
             if (freq === "yearly") {
                 curY += 1

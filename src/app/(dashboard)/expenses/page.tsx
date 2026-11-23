@@ -822,7 +822,7 @@ function ExpensesContent() {
                                                                     ? "bg-muted text-muted-foreground border-border"
                                                                     : "bg-primary/10 text-primary border-primary/20"
                                                             )}>
-                                                                🔄 {expense.recurringFrequency === "yearly" ? "รายปี" : "รายเดือน"}
+                                                                🔄 {expense.recurringFrequency === "weekly" ? "รายสัปดาห์" : expense.recurringFrequency === "yearly" ? "รายปี" : "รายเดือน"}
                                                             </span>
                                                         )}
                                                     </div>

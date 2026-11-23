@@ -157,9 +157,9 @@ export interface Expense {
     contractInstallmentId?: string
     contractDrawId?: string
     contractDrawLabel?: string
-    // Recurring expense fields (ค่าใช้จ่ายประจำ รายเดือน/รายปี)
+    // Recurring expense fields (ค่าใช้จ่ายประจำ รายสัปดาห์/รายเดือน/รายปี)
     isRecurring?: boolean
-    recurringFrequency?: "monthly" | "yearly"
+    recurringFrequency?: "weekly" | "monthly" | "yearly"
     recurringDay?: number
     recurringEndDate?: string
     recurringActive?: boolean

@@ -600,9 +600,10 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
                                             <div className="grid grid-cols-2 gap-2 pt-1">
                                                 <select
                                                     value={editForm.recurringFrequency || "monthly"}
-                                                    onChange={(e) => setEditForm(prev => ({ ...prev, recurringFrequency: e.target.value as "monthly" | "yearly" }))}
+                                                    onChange={(e) => setEditForm(prev => ({ ...prev, recurringFrequency: e.target.value as "weekly" | "monthly" | "yearly" }))}
                                                     className="bg-background border border-input rounded-lg px-2.5 py-1.5 text-xs"
                                                 >
+                                                    <option value="weekly">รายสัปดาห์ (Weekly)</option>
                                                     <option value="monthly">รายเดือน (Monthly)</option>
                                                     <option value="yearly">รายปี (Yearly)</option>
                                                 </select>
@@ -622,13 +623,17 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
                                             <p>
                                                 สร้างอัตโนมัติจากรายการประจำ • รอบ{" "}
                                                 <span className="font-semibold text-foreground">{expense.recurringPeriodKey}</span>{" "}
-                                                ({expense.recurringFrequency === "yearly" ? "รายปี" : "รายเดือน"})
+                                                ({expense.recurringFrequency === "weekly" ? "รายสัปดาห์" : expense.recurringFrequency === "yearly" ? "รายปี" : "รายเดือน"})
                                             </p>
                                         ) : (
                                             <p>
                                                 รอบ:{" "}
                                                 <span className="font-semibold text-foreground">
-                                                    {expense.recurringFrequency === "yearly" ? "รายปี" : `รายเดือน (ทุกวันที่ ${expense.recurringDay || Number((expense.date || "").split("-")[2]) || 1})`}
+                                                    {expense.recurringFrequency === "weekly"
+                                                        ? "รายสัปดาห์ (ทุก 7 วัน)"
+                                                        : expense.recurringFrequency === "yearly"
+                                                            ? "รายปี"
+                                                            : `รายเดือน (ทุกวันที่ ${expense.recurringDay || Number((expense.date || "").split("-")[2]) || 1})`}
                                                 </span>
                                                 {expense.recurringActive !== false && (
                                                     <span className="ml-2 text-primary">
