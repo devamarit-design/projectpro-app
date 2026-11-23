@@ -93,14 +93,15 @@ export function getDueRecurringEntries(
 
     for (const tpl of templates) {
         const freq: RecurringFrequency = tpl.recurringFrequency || "monthly"
-        const parts = tpl.date.split("-").map(Number)
+        const anchorDate = tpl.recurringAnchorDate || tpl.date
+        const parts = anchorDate.split("-").map(Number)
         if (parts.length !== 3 || parts.some(isNaN)) continue
         const [startY, startM, startD] = parts
         const targetDay = tpl.recurringDay || startD
         const endDate = tpl.recurringEndDate || ""
 
         if (freq === "weekly") {
-            let curDate = addDaysYMD(tpl.date, 7)
+            let curDate = addDaysYMD(anchorDate, 7)
             for (let step = 0; step < 24; step++) {
                 if (endDate && curDate > endDate) break
 

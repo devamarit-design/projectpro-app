@@ -51,6 +51,7 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
     const [isUploading, setIsUploading] = React.useState(false)
     const [uploadStatus, setUploadStatus] = React.useState<string>("")
     const [showArchiveConfirm, setShowArchiveConfirm] = React.useState(false)
+    const [showRecurringDateModal, setShowRecurringDateModal] = React.useState(false)
     const [isImageOpen, setIsImageOpen] = React.useState(false)
     const editFileInputRef = React.useRef<HTMLInputElement>(null)
 
@@ -62,6 +63,7 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
             setNewImagePreviews([])
             setActiveImageIndex(0)
             setUploadStatus("")
+            setShowRecurringDateModal(false)
         }
     }, [expense])
 
@@ -139,7 +141,8 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
         setNewImagePreviews(prev => prev.filter((_, i) => i !== index))
     }
 
-    const handleSave = async () => {
+    const executeSave = async (scope: "single" | "all" = "single") => {
+        setShowRecurringDateModal(false)
         setIsUploading(true)
         setUploadStatus("Processing...")
         try {
@@ -202,7 +205,58 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
             delete updates.updatedBy
             delete updates.updatedByName
 
+            const oldDate = expense.date
+            const newDate = updates.date || oldDate
+            const dateChanged = Boolean(expense.isRecurring && newDate && newDate !== oldDate)
+            const newDay = Number(newDate.split("-")[2]) || 1
+
+            // If editing template itself with scope === "all", update recurring schedule anchor/day
+            if (scope === "all" && dateChanged && !expense.recurringSourceId) {
+                updates.recurringDay = newDay
+                updates.recurringAnchorDate = newDate
+            }
+
             await updateExpense(expenseId, updates)
+
+            // Propagate date change to parent template & future pending occurrences when scope === "all"
+            if (scope === "all" && dateChanged) {
+                const templateId = expense.recurringSourceId || expense.id
+                const freq = expense.recurringFrequency || "monthly"
+                const deltaDays = Math.round((new Date(newDate).getTime() - new Date(oldDate).getTime()) / 86400000)
+
+                const pad2 = (n: number) => String(n).padStart(2, "0")
+                const shiftYMD = (ymd: string, days: number) => {
+                    const [y, m, d] = ymd.split("-").map(Number)
+                    const dt = new Date(y, m - 1, d + days)
+                    return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`
+                }
+                const setDayYMD = (ymd: string, day: number) => {
+                    const [y, m] = ymd.split("-").map(Number)
+                    const maxD = new Date(y, m, 0).getDate()
+                    return `${y}-${pad2(m)}-${pad2(Math.min(Math.max(1, day), maxD))}`
+                }
+
+                // 1. Update parent template schedule if user edited a generated occurrence
+                if (expense.recurringSourceId) {
+                    const parentTpl = expenses.find(e => e.id === expense.recurringSourceId)
+                    if (parentTpl) {
+                        await updateExpense(parentTpl.id, {
+                            recurringDay: newDay,
+                            recurringAnchorDate: newDate
+                        })
+                    }
+                }
+
+                // 2. Shift any other Pending future occurrences linked to the same template
+                const futureOccurrences = expenses.filter(
+                    e => e.id !== expense.id && e.recurringSourceId === templateId && e.status !== "Paid" && e.date > oldDate
+                )
+                for (const occ of futureOccurrences) {
+                    const nextOccDate = freq === "weekly" ? shiftYMD(occ.date, deltaDays) : setDayYMD(occ.date, newDay)
+                    await updateExpense(occ.id, { date: nextOccDate })
+                }
+            }
+
             setIsEditing(false)
             setNewImageFiles([])
             setNewImagePreviews([])
@@ -212,6 +266,14 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
         } finally {
             setIsUploading(false)
         }
+    }
+
+    const handleSave = async () => {
+        if (expense.isRecurring && editForm.date && editForm.date !== expense.date) {
+            setShowRecurringDateModal(true)
+            return
+        }
+        await executeSave("single")
     }
 
     // Calculations
@@ -261,6 +323,66 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
                 cancelText="ยกเลิก"
                 variant={isArchived ? "success" : "warning"}
             />
+
+            {showRecurringDateModal && (
+                <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 font-sans">
+                    <div
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                        onClick={() => setShowRecurringDateModal(false)}
+                    />
+                    <div className="relative bg-card border border-border rounded-2xl shadow-2xl p-6 w-full max-w-md space-y-4 animate-in zoom-in-95 duration-150">
+                        <div className="flex items-start gap-3">
+                            <div className="p-2.5 rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
+                                <Repeat className="w-5 h-5" />
+                            </div>
+                            <div className="space-y-1">
+                                <h3 className="text-base font-bold text-foreground">
+                                    แก้ไขวันที่ของรายการประจำ
+                                </h3>
+                                <p className="text-xs text-muted-foreground leading-relaxed">
+                                    คุณเปลี่ยนวันที่จาก <span className="font-semibold text-foreground">{expense.date}</span> เป็น{" "}
+                                    <span className="font-semibold text-primary">{editForm.date}</span>{" "}
+                                    ต้องการเปลี่ยนเฉพาะรายการนี้ หรือเปลี่ยนรอบของรายการประจำทั้งหมด?
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => executeSave("single")}
+                                className="w-full p-3 rounded-xl border border-border bg-muted/30 hover:bg-muted/60 text-left transition-colors cursor-pointer"
+                            >
+                                <div className="text-sm font-bold text-foreground">เปลี่ยนแค่ตัวนี้ (เฉพาะงวดนี้)</div>
+                                <div className="text-[11px] text-muted-foreground">
+                                    เปลี่ยนวันที่เฉพาะรายการนี้ งวดถัดๆ ไปยังใช้รอบวันเดิม
+                                </div>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => executeSave("all")}
+                                className="w-full p-3 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/20 text-left transition-colors cursor-pointer"
+                            >
+                                <div className="text-sm font-bold text-primary">เปลี่ยนทั้งหมด (งวดนี้และงวดถัดๆ ไป)</div>
+                                <div className="text-[11px] text-muted-foreground">
+                                    ปรับรอบวันของรายการประจำและงวดล่วงหน้าที่ยังไม่จ่ายให้ตรงตามวันที่ใหม่
+                                </div>
+                            </button>
+                        </div>
+
+                        <div className="flex justify-end pt-1">
+                            <button
+                                type="button"
+                                onClick={() => setShowRecurringDateModal(false)}
+                                className="px-4 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted/50 transition-colors cursor-pointer"
+                            >
+                                ยกเลิก
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
             <div className="fixed inset-0 z-[100] flex justify-end font-sans">
                 <div
                     className="absolute inset-0 bg-black/50 dark:bg-black/80 backdrop-blur-sm transition-opacity"

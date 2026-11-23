@@ -165,6 +165,7 @@ export interface Expense {
     recurringActive?: boolean
     recurringSourceId?: string
     recurringPeriodKey?: string
+    recurringAnchorDate?: string
 }
 
 export interface Project {
