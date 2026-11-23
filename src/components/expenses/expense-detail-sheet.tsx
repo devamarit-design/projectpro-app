@@ -1,7 +1,8 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { X, Calendar, User, Trash2, Save, Building, Tag, DollarSign, Receipt, Info, Check, CheckCircle2, ShoppingBag, Camera, Upload, Layout, Archive, Clock, Plus, ChevronLeft, ChevronRight } from "lucide-react"
+import { X, Calendar, User, Trash2, Save, Building, Tag, DollarSign, Receipt, Info, Check, CheckCircle2, ShoppingBag, Camera, Upload, Layout, Archive, Clock, Plus, ChevronLeft, ChevronRight, Repeat } from "lucide-react"
 import { useProjects, Expense, ExpenseCategory, ExpenseItem } from "@/context/project-context"
+import { getNextRecurringDate } from "@/lib/recurring-expenses"
 import { useOrganization } from "@/context/organization-context"
 import { hasPermission } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
@@ -549,6 +550,100 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
                                 </div>
                             )}
                         </div>
+
+                        {/* Recurring Expense Section */}
+                        {(isEditing || expense.isRecurring) && (
+                            <div className="glass-card p-3 rounded-xl border border-white/5 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <label className="text-[10px] font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                                        <Repeat className="w-3 h-3" />
+                                        ค่าใช้จ่ายประจำ (Recurring)
+                                    </label>
+                                    {!isEditing && expense.isRecurring && !expense.recurringSourceId && (
+                                        <button
+                                            type="button"
+                                            onClick={() => updateExpense(expense.id, { recurringActive: expense.recurringActive === false })}
+                                            className={cn(
+                                                "px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer",
+                                                expense.recurringActive !== false
+                                                    ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20 hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/20"
+                                                    : "bg-muted text-muted-foreground border-border hover:bg-primary/10 hover:text-primary"
+                                            )}
+                                        >
+                                            {expense.recurringActive !== false ? "กำลังลงซ้ำอัตโนมัติ (คลิกเพื่อหยุด)" : "หยุดชั่วคราว (คลิกเพื่อเปิด)"}
+                                        </button>
+                                    )}
+                                </div>
+
+                                {isEditing && !expense.recurringSourceId ? (
+                                    <div className="space-y-2.5 pt-1">
+                                        <label className="flex items-center gap-2 cursor-pointer text-xs font-medium">
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(editForm.isRecurring)}
+                                                onChange={(e) => {
+                                                    const checked = e.target.checked
+                                                    setEditForm(prev => ({
+                                                        ...prev,
+                                                        isRecurring: checked,
+                                                        recurringFrequency: prev.recurringFrequency || "monthly",
+                                                        recurringDay: prev.recurringDay || Number((prev.date || expense.date || "").split("-")[2]) || 1,
+                                                        recurringActive: checked ? (prev.recurringActive !== false) : false
+                                                    }))
+                                                }}
+                                                className="w-4 h-4 rounded border-input text-primary"
+                                            />
+                                            <span>ตั้งเป็นค่าใช้จ่ายประจำ (ลงซ้ำอัตโนมัติ)</span>
+                                        </label>
+
+                                        {editForm.isRecurring && (
+                                            <div className="grid grid-cols-2 gap-2 pt-1">
+                                                <select
+                                                    value={editForm.recurringFrequency || "monthly"}
+                                                    onChange={(e) => setEditForm(prev => ({ ...prev, recurringFrequency: e.target.value as "monthly" | "yearly" }))}
+                                                    className="bg-background border border-input rounded-lg px-2.5 py-1.5 text-xs"
+                                                >
+                                                    <option value="monthly">รายเดือน (Monthly)</option>
+                                                    <option value="yearly">รายปี (Yearly)</option>
+                                                </select>
+                                                <input
+                                                    type="date"
+                                                    value={editForm.recurringEndDate || ""}
+                                                    onChange={(e) => setEditForm(prev => ({ ...prev, recurringEndDate: e.target.value }))}
+                                                    placeholder="วันสิ้นสุด"
+                                                    className="bg-background border border-input rounded-lg px-2.5 py-1.5 text-xs"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="text-xs text-muted-foreground space-y-1">
+                                        {expense.recurringSourceId ? (
+                                            <p>
+                                                สร้างอัตโนมัติจากรายการประจำ • รอบ{" "}
+                                                <span className="font-semibold text-foreground">{expense.recurringPeriodKey}</span>{" "}
+                                                ({expense.recurringFrequency === "yearly" ? "รายปี" : "รายเดือน"})
+                                            </p>
+                                        ) : (
+                                            <p>
+                                                รอบ:{" "}
+                                                <span className="font-semibold text-foreground">
+                                                    {expense.recurringFrequency === "yearly" ? "รายปี" : `รายเดือน (ทุกวันที่ ${expense.recurringDay || Number((expense.date || "").split("-")[2]) || 1})`}
+                                                </span>
+                                                {expense.recurringActive !== false && (
+                                                    <span className="ml-2 text-primary">
+                                                        • รอบถัดไป {getNextRecurringDate(expense.date, expense.recurringFrequency || "monthly", expense.recurringDay)}
+                                                    </span>
+                                                )}
+                                                {expense.recurringEndDate && (
+                                                    <span className="ml-2">• สิ้นสุด {expense.recurringEndDate}</span>
+                                                )}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         {/* Created By & Edit History Field */}
                         <div className="glass-card p-3 rounded-xl border border-white/5 space-y-2.5">

@@ -2,8 +2,9 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { db, auth } from "@/lib/firebase"
 import { collection, addDoc } from "firebase/firestore"
-import { X, Receipt, ScanLine, Plus, Trash2, Layers, User, Building, Camera, Upload, CheckCircle2, ChevronDown, ChevronUp, Check, ArrowRight, ArrowLeft, Sparkles, Image as ImageIcon, Loader2 } from "lucide-react"
+import { X, Receipt, ScanLine, Plus, Trash2, Layers, User, Building, Camera, Upload, CheckCircle2, ChevronDown, ChevronUp, Check, ArrowRight, ArrowLeft, Sparkles, Image as ImageIcon, Loader2, Repeat } from "lucide-react"
 import { useProjects, ExpenseCategory, ExpenseItem } from "@/context/project-context"
+import { getNextRecurringDate } from "@/lib/recurring-expenses"
 import { SmartScanDialog } from "@/components/expenses/smart-scan-dialog"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -103,8 +104,11 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
     const [newItemName, setNewItemName] = React.useState("")
     const [newItemSecondary, setNewItemSecondary] = React.useState("") // Role or Category
 
-    // Billing
+    // Billing & Recurring
     const [vatIncluded, setVatIncluded] = React.useState(true)
+    const [isRecurring, setIsRecurring] = React.useState(false)
+    const [recurringFrequency, setRecurringFrequency] = React.useState<"monthly" | "yearly">("monthly")
+    const [recurringEndDate, setRecurringEndDate] = React.useState("")
     const [items, setItems] = React.useState<ExpenseItem[]>([
         { id: "1", description: "", amount: 0, quantity: 1, unitPrice: 0, category: "Material", projectId: defaultProjectId }
     ])
@@ -169,6 +173,9 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
             setPaidBy("")
             setVendor("")
             setVatIncluded(true)
+            setIsRecurring(false)
+            setRecurringFrequency("monthly")
+            setRecurringEndDate("")
             setReceiptFile(null)
             setReceiptFiles([])
 
@@ -621,6 +628,13 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
                         status,
                         vatIncluded,
                         projectId: globalProjectId || "",
+                        ...(isRecurring ? {
+                            isRecurring: true,
+                            recurringFrequency,
+                            recurringDay: Number(safeDate.split("-")[2]) || 1,
+                            recurringActive: true,
+                            ...(recurringEndDate ? { recurringEndDate } : {})
+                        } : {}),
                         ...(currentOrg?.id ? { orgId: currentOrg.id } : {})
                     }
 
@@ -665,6 +679,13 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
                             status,
                             vatIncluded,
                             projectId: projectId === "unassigned" ? "" : projectId,
+                            ...(isRecurring ? {
+                                isRecurring: true,
+                                recurringFrequency,
+                                recurringDay: Number(safeDate.split("-")[2]) || 1,
+                                recurringActive: true,
+                                ...(recurringEndDate ? { recurringEndDate } : {})
+                            } : {}),
                             ...(currentOrg?.id ? { orgId: currentOrg.id } : {})
                         }
                         if (subProjectId && subProjectId !== "none") expenseData.subProjectId = subProjectId
@@ -1350,6 +1371,94 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
                                                                 <option value="NEW" className="font-bold text-primary">+ Add New Vendor...</option>
                                                             </select>
                                                         </div>
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {/* Recurring Expense (ค่าใช้จ่ายประจำ รายเดือน / รายปี) */}
+                                            <div className={cn(
+                                                "p-3 rounded-xl border transition-all space-y-2.5",
+                                                isRecurring
+                                                    ? "bg-primary/5 border-primary/40"
+                                                    : "bg-muted/30 border-border/70"
+                                            )}>
+                                                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isRecurring}
+                                                            onChange={(e) => setIsRecurring(e.target.checked)}
+                                                            className="w-4 h-4 rounded border-input text-primary focus:ring-primary/50 shrink-0"
+                                                        />
+                                                        <div className="min-w-0">
+                                                            <div className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
+                                                                <Repeat className="w-3.5 h-3.5 text-primary shrink-0" />
+                                                                <span>ตั้งเป็นค่าใช้จ่ายประจำ (ลงซ้ำอัตโนมัติ)</span>
+                                                            </div>
+                                                            <p className="text-[11px] text-muted-foreground">
+                                                                ติ๊กเพื่อไม่ต้องลงซ้ำ ระบบจะสร้างรายการให้อัตโนมัติตามรอบ
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </label>
+
+                                                {isRecurring && (
+                                                    <div className="pt-2 border-t border-primary/20 space-y-2.5 animate-in fade-in duration-150">
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+                                                            <div className="space-y-1">
+                                                                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                                                                    รอบการลงซ้ำ
+                                                                </label>
+                                                                <div className="grid grid-cols-2 gap-1.5 p-1 bg-background rounded-lg border border-border">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setRecurringFrequency("monthly")}
+                                                                        className={cn(
+                                                                            "py-1.5 px-2 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                                                                            recurringFrequency === "monthly"
+                                                                                ? "bg-primary text-primary-foreground shadow-xs"
+                                                                                : "text-muted-foreground hover:text-foreground"
+                                                                        )}
+                                                                    >
+                                                                        รายเดือน
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setRecurringFrequency("yearly")}
+                                                                        className={cn(
+                                                                            "py-1.5 px-2 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                                                                            recurringFrequency === "yearly"
+                                                                                ? "bg-primary text-primary-foreground shadow-xs"
+                                                                                : "text-muted-foreground hover:text-foreground"
+                                                                        )}
+                                                                    >
+                                                                        รายปี
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="space-y-1">
+                                                                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
+                                                                    วันสิ้นสุด (ถ้ามี)
+                                                                </label>
+                                                                <input
+                                                                    type="date"
+                                                                    value={recurringEndDate}
+                                                                    onChange={(e) => setRecurringEndDate(e.target.value)}
+                                                                    className="w-full bg-background border border-input rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                                                />
+                                                            </div>
+                                                        </div>
+
+                                                        <p className="text-[11px] text-primary font-medium flex items-center gap-1.5">
+                                                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                                            <span>
+                                                                {recurringFrequency === "monthly"
+                                                                    ? `ระบบจะสร้างรายการให้อัตโนมัติทุกวันที่ ${Number((date || "").split("-")[2]) || 1} ของเดือน (รอบถัดไป: ${getNextRecurringDate(date, "monthly")})`
+                                                                    : `ระบบจะสร้างรายการให้อัตโนมัติทุกปี (รอบถัดไป: ${getNextRecurringDate(date, "yearly")})`
+                                                                }
+                                                            </span>
+                                                        </p>
                                                     </div>
                                                 )}
                                             </div>

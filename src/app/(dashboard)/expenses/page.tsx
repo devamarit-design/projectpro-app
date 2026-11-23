@@ -815,6 +815,16 @@ function ExpensesContent() {
                                                         )}>
                                                             {expense.status === 'Unpaid' ? 'Cancel' : expense.status}
                                                         </div>
+                                                        {expense.isRecurring && (
+                                                            <span className={cn(
+                                                                "px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0",
+                                                                expense.recurringActive === false
+                                                                    ? "bg-muted text-muted-foreground border-border"
+                                                                    : "bg-primary/10 text-primary border-primary/20"
+                                                            )}>
+                                                                🔄 {expense.recurringFrequency === "yearly" ? "รายปี" : "รายเดือน"}
+                                                            </span>
+                                                        )}
                                                     </div>
 
                                                     {/* Admin Actions for Status Change */}

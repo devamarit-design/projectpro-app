@@ -1,12 +1,13 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react"
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { db } from "@/lib/firebase"
-import { collection, query, where, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, doc, limit, getDocs, getDoc } from "firebase/firestore"
+import { collection, query, where, orderBy, onSnapshot, addDoc, updateDoc, deleteDoc, doc, limit, getDocs, getDoc, setDoc } from "firebase/firestore"
 import { useOrganization } from "@/context/organization-context"
 import { logActivity } from "@/lib/activity-logger"
 import { Expense, IncomeDocument, Vendor, Customer, Worker, Contract, ContractInstallment, ContractDraw } from "./project-context"
 import { getInstallmentDrawn, getInstallmentState, nextDrawLabel, generateContractNumber, generateVoucherNumber, todayISO } from "@/lib/contract-utils"
+import { getDueRecurringEntries } from "@/lib/recurring-expenses"
 
 export interface StandaloneVoucherInput {
     voucherNumber?: string
@@ -205,6 +206,69 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
             unsubContracts()
         }
     }, [currentTeam?.id])
+
+    // Auto-generate due recurring expenses (monthly / yearly) once per session per deterministic period ID
+    const processedRecurringRef = useRef<Set<string>>(new Set())
+    useEffect(() => {
+        if (!currentTeam?.id || expenses.length === 0) return
+        const dueEntries = getDueRecurringEntries(expenses).filter(
+            entry => !processedRecurringRef.current.has(entry.deterministicId)
+        )
+        if (dueEntries.length === 0) return
+
+        // Mark as in-flight immediately to avoid duplicate runs on re-render
+        dueEntries.forEach(entry => processedRecurringRef.current.add(entry.deterministicId))
+
+        let cancelled = false
+        ;(async () => {
+            for (const entry of dueEntries) {
+                if (cancelled) break
+                try {
+                    const ref = doc(db, "expenses", entry.deterministicId)
+                    const snap = await getDoc(ref)
+                    if (snap.exists()) continue
+
+                    const tpl = entry.template
+                    const {
+                        id: _id,
+                        editHistory: _eh,
+                        updatedAt: _ua,
+                        updatedBy: _ub,
+                        updatedByName: _ubn,
+                        receiptImage: _ri,
+                        receiptImages: _ris,
+                        thumbnailUrl: _tu,
+                        imageEdited: _ie,
+                        isArchived: _ia,
+                        isDeleted: _id2,
+                        deletedAt: _da,
+                        ...rest
+                    } = tpl
+
+                    const payload = stripUndefined({
+                        ...rest,
+                        orgId: tpl.orgId || currentTeam.id,
+                        date: entry.dueDate,
+                        status: "Pending" as const,
+                        isRecurring: true,
+                        recurringFrequency: tpl.recurringFrequency || "monthly",
+                        recurringSourceId: tpl.id,
+                        recurringPeriodKey: entry.periodKey,
+                        createdAt: new Date().toISOString(),
+                        createdBy: tpl.createdBy || currentUser?.id || "",
+                        createdByName: tpl.createdByName || currentUser?.name || "System Auto",
+                    })
+                    await setDoc(ref, payload)
+                } catch (err) {
+                    console.warn("[FinanceContext] Recurring expense generation failed:", entry.deterministicId, err)
+                }
+            }
+        })()
+
+        return () => {
+            cancelled = true
+        }
+    }, [expenses, currentTeam?.id, currentUser?.id, currentUser?.name])
 
     const loadArchivedExpenses = useCallback(async () => {
         if (!currentTeam?.id || archivedExpenses.length > 0) return

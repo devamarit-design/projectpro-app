@@ -157,6 +157,14 @@ export interface Expense {
     contractInstallmentId?: string
     contractDrawId?: string
     contractDrawLabel?: string
+    // Recurring expense fields (ค่าใช้จ่ายประจำ รายเดือน/รายปี)
+    isRecurring?: boolean
+    recurringFrequency?: "monthly" | "yearly"
+    recurringDay?: number
+    recurringEndDate?: string
+    recurringActive?: boolean
+    recurringSourceId?: string
+    recurringPeriodKey?: string
 }
 
 export interface Project {
