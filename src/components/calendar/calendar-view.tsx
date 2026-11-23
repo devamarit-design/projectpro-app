@@ -17,6 +17,7 @@ import { format } from "date-fns"
 import { th } from "date-fns/locale"
 import "@/styles/calendar.css"
 import { CalendarEventSheet } from "./calendar-event-sheet"
+import ExpenseDetailSheet from "@/components/expenses/expense-detail-sheet"
 import { cn } from "@/lib/utils"
 
 interface CalendarEvent {
@@ -29,7 +30,7 @@ interface CalendarEvent {
     borderColor?: string
     textColor?: string
     extendedProps: {
-        type: "voucher" | "installment" | "contract" | "task"
+        type: "voucher" | "installment" | "contract" | "task" | "expense"
         projectId?: string
         projectName?: string
         priority?: string
@@ -39,12 +40,13 @@ interface CalendarEvent {
         contractTitle?: string
         workerId?: string
         description?: string
+        expenseId?: string
     }
 }
 
 export function CalendarView() {
     const router = useRouter()
-    const { tasks, contracts, projects, users, workers, currentUser, currentTeam } = useProjects()
+    const { tasks, contracts, expenses, projects, users, workers, currentUser, currentTeam } = useProjects()
     const { t, locale } = useTranslation()
 
     const isManagerOrAbove = useMemo(() => {
@@ -57,6 +59,7 @@ export function CalendarView() {
     }, [currentUser, currentTeam])
 
     const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
+    const [selectedExpenseId, setSelectedExpenseId] = useState<string | null>(null)
     const [projectFilter, setProjectFilter] = useState<string>("all")
     const [typeFilter, setTypeFilter] = useState<string>("all")
     const [groupBy, setGroupBy] = useState<"project" | "type" | "assignee">("type")
@@ -260,12 +263,58 @@ export function CalendarView() {
             })
         })
 
+        // 4. Expenses (รายจ่าย)
+        if (typeFilter === "all" || typeFilter === "expense") {
+            (expenses || []).forEach((expense) => {
+                if (expense.isArchived || expense.isDeleted) return
+                const matchesExpProject =
+                    projectFilter === "all" ||
+                    expense.projectId === projectFilter ||
+                    expense.items?.some(i => i.projectId === projectFilter)
+                if (!matchesExpProject) return
+                if (!showCompleted && expense.status === "Paid") return
+
+                const expDate = (expense.date || "").split("T")[0]
+                if (!expDate) return
+
+                const project = projects.find(p => p.id === expense.projectId)
+                const projName = project?.name || "โครงการทั่วไป"
+                const expAmount = (expense.items && expense.items.length > 0)
+                    ? expense.items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0)
+                    : (Number(expense.totalValue) || 0)
+
+                calendarEvents.push({
+                    id: `expense-${expense.id}`,
+                    title: `💸 ${expense.isRecurring ? "🔄 " : ""}${expense.title} (฿${expAmount.toLocaleString()})`,
+                    start: expDate,
+                    allDay: true,
+                    backgroundColor: "#f43f5e",
+                    borderColor: "#f43f5e",
+                    textColor: "#ffffff",
+                    extendedProps: {
+                        type: "expense",
+                        expenseId: expense.id,
+                        projectId: expense.projectId,
+                        projectName: projName,
+                        status: expense.status || "Pending",
+                        amount: expAmount,
+                        description: `${expense.category}${expense.payee ? ` • ${expense.payee}` : ""} • ฿${expAmount.toLocaleString()} (${expense.status})`
+                    }
+                })
+            })
+        }
+
         return calendarEvents
-    }, [contracts, projects, workers, projectFilter, typeFilter, groupBy, isManagerOrAbove, showCompleted])
+    }, [contracts, expenses, projects, workers, projectFilter, typeFilter, groupBy, isManagerOrAbove, showCompleted])
 
     const handleEventClick = (info: { event: { id: string } }) => {
         const event = events.find(e => e.id === info.event.id)
-        if (event) setSelectedEvent(event)
+        if (!event) return
+        if (event.extendedProps.type === "expense" && event.extendedProps.expenseId) {
+            setSelectedExpenseId(event.extendedProps.expenseId)
+            return
+        }
+        setSelectedEvent(event)
     }
 
     const handleDateClick = (arg: DateClickArg) => {
@@ -401,6 +450,7 @@ export function CalendarView() {
                                         <option value="voucher">💰 ใบเบิกงวด (Payment Vouchers)</option>
                                         <option value="installment">📑 งวดสัญญา (Milestones)</option>
                                         <option value="contract">📜 สัญญาจ้าง (Contracts)</option>
+                                        <option value="expense">💸 รายจ่าย (Expenses)</option>
                                     </select>
                                     <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                                 </div>
@@ -467,6 +517,10 @@ export function CalendarView() {
                                         <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
                                             <div className="w-3 h-3 rounded-full bg-purple-500 shadow-sm shadow-purple-500/50" />
                                             <span className="text-xs sm:text-sm font-medium">สัญญาจ้าง (Contracts)</span>
+                                        </div>
+                                        <div className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                                            <div className="w-3 h-3 rounded-full bg-rose-500 shadow-sm shadow-rose-500/50" />
+                                            <span className="text-xs sm:text-sm font-medium">รายจ่าย (Expenses)</span>
                                         </div>
                                     </>
                                 ) : groupBy === 'project' ? (
@@ -624,6 +678,12 @@ export function CalendarView() {
             <CalendarEventSheet
                 event={selectedEvent}
                 onClose={() => setSelectedEvent(null)}
+            />
+
+            {/* Expense Detail Sheet */}
+            <ExpenseDetailSheet
+                expenseId={selectedExpenseId}
+                onClose={() => setSelectedExpenseId(null)}
             />
 
             {/* Add Contract Dialog */}

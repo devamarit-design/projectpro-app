@@ -19,7 +19,7 @@ interface CalendarEvent {
     borderColor?: string
     textColor?: string
     extendedProps: {
-        type: "task" | "installment" | "voucher" | "contract"
+        type: "task" | "installment" | "voucher" | "contract" | "expense"
         projectId?: string
         projectName?: string
         priority?: string
