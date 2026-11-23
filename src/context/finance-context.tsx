@@ -146,10 +146,15 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
 
 
 
+    const allExpenseIdsRef = useRef<Set<string>>(new Set())
+    const processedRecurringRef = useRef<Set<string>>(new Set())
+
     // Listeners
     useEffect(() => {
         if (!currentTeam?.id) return
         setIsLoading(true)
+        allExpenseIdsRef.current = new Set()
+        processedRecurringRef.current = new Set()
 
         // 1. Expenses (Active & Ordered)
         // QUERY: Query by orgId and sort client-side to ensure docs with custom/missing dates are never dropped
@@ -158,6 +163,8 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
             where("orgId", "==", currentTeam.id)
         )
         const unsubExpenses = onSnapshot(qExpenses, (snap) => {
+            // Track ALL existing expense IDs (including archived & soft-deleted) so recurring generator never recreates them
+            allExpenseIdsRef.current = new Set(snap.docs.map(d => d.id))
             const data = snap.docs.map(d => ({ ...d.data(), id: d.id } as Expense))
             // Sort client-side by date / createdAt descending
             data.sort((a, b) => {
@@ -207,27 +214,23 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
         }
     }, [currentTeam?.id])
 
-    // Auto-generate due recurring expenses (monthly / yearly) once per session per deterministic period ID
-    const processedRecurringRef = useRef<Set<string>>(new Set())
+    // Auto-generate due recurring expenses (weekly / monthly / yearly + 1 upcoming period in advance)
     useEffect(() => {
         if (!currentTeam?.id || expenses.length === 0) return
         const dueEntries = getDueRecurringEntries(expenses).filter(
-            entry => !processedRecurringRef.current.has(entry.deterministicId)
+            entry =>
+                !allExpenseIdsRef.current.has(entry.deterministicId) &&
+                !processedRecurringRef.current.has(entry.deterministicId)
         )
         if (dueEntries.length === 0) return
 
         // Mark as in-flight immediately to avoid duplicate runs on re-render
         dueEntries.forEach(entry => processedRecurringRef.current.add(entry.deterministicId))
 
-        let cancelled = false
         ;(async () => {
             for (const entry of dueEntries) {
-                if (cancelled) break
                 try {
                     const ref = doc(db, "expenses", entry.deterministicId)
-                    const snap = await getDoc(ref)
-                    if (snap.exists()) continue
-
                     const tpl = entry.template
                     const {
                         id: _id,
@@ -258,16 +261,13 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                         createdBy: tpl.createdBy || currentUser?.id || "",
                         createdByName: tpl.createdByName || currentUser?.name || "System Auto",
                     })
+                    // Write directly without getDoc (Firestore read rule fails on non-existent docs when checking resource.data.orgId)
                     await setDoc(ref, payload)
                 } catch (err) {
                     console.warn("[FinanceContext] Recurring expense generation failed:", entry.deterministicId, err)
                 }
             }
         })()
-
-        return () => {
-            cancelled = true
-        }
     }, [expenses, currentTeam?.id, currentUser?.id, currentUser?.name])
 
     const loadArchivedExpenses = useCallback(async () => {
