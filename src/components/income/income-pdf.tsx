@@ -3,6 +3,7 @@ import React from 'react';
 import { Page, Text, View, Document, StyleSheet, Image } from '@react-pdf/renderer';
 import { IncomeDocument, Customer, Project } from '@/context/project-context';
 import { THAI_FONT_FAMILY, registerThaiFonts } from '@/lib/pdf-fonts';
+import { deduplicateIncomes } from '@/lib/project-utils';
 
 // Register fonts
 registerThaiFonts();
@@ -93,7 +94,9 @@ interface IncomePDFProps {
 }
 
 export const IncomePDF: React.FC<IncomePDFProps> = ({ incomes, title = "Income Report", customers, projects }) => {
-    const totalAmount = incomes.reduce((sum, doc) => sum + (doc.status !== 'Cancelled' as any ? doc.grandTotal : 0), 0);
+    const totalAmount = deduplicateIncomes(
+        incomes.filter(doc => doc.status !== ('Cancelled' as any))
+    ).reduce((sum, doc) => sum + (doc.grandTotal || 0), 0);
 
     const getCustomerName = (id: string) => customers.find(c => c.id === id)?.name || "Unknown";
     const getProjectName = (id: string) => projects.find(p => p.id === id)?.name || "General";

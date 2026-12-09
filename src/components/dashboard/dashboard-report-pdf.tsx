@@ -2,6 +2,7 @@
 
 import { Document, Page, Text, View, StyleSheet, pdf } from '@react-pdf/renderer'
 import type { Project, Expense, IncomeDocument, CompanyProfile } from '@/context/project-context'
+import { getRecognizedIncomes } from '@/lib/project-utils'
 
 // Note: Thai font loading is currently disabled due to "Unknown font format" error
 // Using Helvetica as fallback. Thai text may not render correctly.
@@ -121,8 +122,8 @@ const formatDate = (dateStr: string) => {
 
 export const DashboardReportPDF = ({ projects, incomes, expenses, companyProfile, dateRange }: DashboardReportProps) => {
 
-    // 1. Calculate Summary (Invoices only)
-    const validIncomes = incomes.filter(i => i.type === 'Invoice' && i.status !== 'Void' && i.status !== 'Draft')
+    // 1. Calculate Summary (Deduplicated recognized incomes)
+    const validIncomes = getRecognizedIncomes(incomes)
     const totalRevenue = validIncomes.reduce((sum, item) => sum + item.grandTotal, 0)
 
     const totalExpenses = expenses.reduce((sum, item) => sum + item.totalValue, 0)

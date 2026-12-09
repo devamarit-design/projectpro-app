@@ -3,6 +3,7 @@
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } from "recharts"
 
 import { useProjects } from "@/context/project-context"
+import { getRecognizedIncomes } from "@/lib/project-utils"
 
 export function OverviewChart() {
     const { expenses, incomes } = useProjects()
@@ -29,16 +30,17 @@ export function OverviewChart() {
     }
 
     const last7Months = getLast7Months()
+    const recognizedIncomes = getRecognizedIncomes(incomes)
 
     const data = last7Months.map(m => {
         // Calculate Expenses for this month
         const monthlyExpenses = expenses
-            .filter(e => e.date.startsWith(m.key))
+            .filter(e => (e.date || "").startsWith(m.key))
             .reduce((sum, e) => sum + e.totalValue, 0)
 
-        // Calculate Income for this month (Invoices only)
-        const monthlyIncome = incomes
-            .filter(i => i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced') && i.date.startsWith(m.key))
+        // Calculate Income for this month (Deduplicated recognized incomes)
+        const monthlyIncome = recognizedIncomes
+            .filter(i => (i.date || "").startsWith(m.key))
             .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
         return {

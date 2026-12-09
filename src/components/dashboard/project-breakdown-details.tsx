@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import Link from "next/link"
 import { useProjects, Project } from "@/context/project-context"
-import { getExpenseAmountForProject } from "@/lib/project-utils"
+import { getExpenseAmountForProject, getRecognizedIncomes, getPaidIncomes } from "@/lib/project-utils"
 import { format, parseISO } from "date-fns"
 import { th } from "date-fns/locale"
 import { getGoogleMapsUrl, formatLocationDisplay } from "@/lib/utils"
@@ -51,17 +51,15 @@ export function ProjectBreakdownDetails({ projectId, onClearProject }: ProjectBr
 
         const totalExpenses = projectExpensesList.reduce((sum, e) => sum + e.amount, 0)
 
-        // Incomes
-        const projectIncomesList = incomes
-            .filter(i => i.projectId === project.id && i.type === 'Invoice')
+        // Incomes (deduplicated across Invoice <-> Receipt pairs)
+        const rawProjectIncomes = incomes.filter(i => i.projectId === project.id)
+        const projectIncomesList = getRecognizedIncomes(rawProjectIncomes)
             .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
         const totalInvoiced = projectIncomesList
-            .filter(i => i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced')
             .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
-        const totalPaid = projectIncomesList
-            .filter(i => i.status === 'Paid')
+        const totalPaid = getPaidIncomes(rawProjectIncomes, rawProjectIncomes)
             .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
         const budgetNum = parseInt((project.budget || "0").replace(/[^0-9]/g, '')) || 0

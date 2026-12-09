@@ -1,14 +1,14 @@
 import { ArrowDownRight, ArrowUpRight, DollarSign, Wallet, CreditCard, Activity } from "lucide-react"
 import { useTranslation } from "@/lib/i18n-context"
 import { useProjects } from "@/context/project-context"
+import { getRecognizedIncomes } from "@/lib/project-utils"
 
 export function StatsCards() {
     const { t } = useTranslation()
     const { expenses, incomes, projects } = useProjects()
 
-    // 1. Calculate Total Revenue (Paid or Invoiced Incomes - Invoices only)
-    const totalRevenue = incomes
-        .filter(i => i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced'))
+    // 1. Calculate Total Revenue (Deduplicated recognized incomes)
+    const totalRevenue = getRecognizedIncomes(incomes)
         .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
     // 2. Calculate Total Expenses

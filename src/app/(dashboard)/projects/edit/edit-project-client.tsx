@@ -9,7 +9,7 @@ import { ArrowLeft, Upload, Calendar, MapPin, DollarSign, User, FileText, Loader
 import { uploadImage } from "@/lib/upload"
 import Link from "next/link"
 import AddCustomerDialog from "@/components/customers/add-customer-dialog"
-import { getExpenseAmountForProject } from "@/lib/project-utils"
+import { getExpenseAmountForProject, getRecognizedIncomes } from "@/lib/project-utils"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { getSmartProjectCover } from "@/lib/project-covers"
@@ -30,9 +30,8 @@ export default function EditProjectClient() {
 
     // Calculate income and expenses from actual data
     const calculatedIncome = useMemo(() => {
-        return incomes
-            .filter(i => i.projectId === id && i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced'))
-            .reduce((sum, i) => sum + i.grandTotal, 0)
+        return getRecognizedIncomes(incomes.filter(i => i.projectId === id))
+            .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
     }, [incomes, id])
 
     const calculatedExpenses = useMemo(() => {

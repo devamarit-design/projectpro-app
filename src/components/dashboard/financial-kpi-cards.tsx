@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import { useProjects } from "@/context/project-context"
-import { getExpenseAmountForProject } from "@/lib/project-utils"
+import { getExpenseAmountForProject, getRecognizedIncomes } from "@/lib/project-utils"
 import { TrendingUp, TrendingDown, DollarSign, Wallet, PiggyBank, Target, ArrowUpRight, ArrowDownRight, Layers } from "lucide-react"
 
 interface FinancialKpiCardsProps {
@@ -24,20 +24,19 @@ export function FinancialKpiCards({ selectedProjectId }: FinancialKpiCardsProps)
         let pendingRevenue = 0
         let invoiceCount = 0
 
-        const relevantIncomes = isAll 
-            ? incomes 
+        const relevantIncomes = isAll
+            ? incomes
             : incomes.filter(i => i.projectId === selectedProjectId)
 
-        relevantIncomes.forEach(i => {
-            if (i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced')) {
-                const val = i.grandTotal || 0
-                totalRevenue += val
-                invoiceCount++
-                if (i.status === 'Paid') {
-                    paidRevenue += val
-                } else {
-                    pendingRevenue += val
-                }
+        const recognizedIncomes = getRecognizedIncomes(relevantIncomes)
+        recognizedIncomes.forEach(i => {
+            const val = i.grandTotal || 0
+            totalRevenue += val
+            invoiceCount++
+            if (i.status === 'Paid') {
+                paidRevenue += val
+            } else {
+                pendingRevenue += val
             }
         })
 

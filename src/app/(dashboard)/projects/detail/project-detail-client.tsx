@@ -44,7 +44,7 @@ import { IncomeDocument } from "@/context/project-context"
 import Link from "next/link"
 import { ProjectHeader } from "@/components/projects/project-header"
 import { cn, getGoogleMapsUrl, formatLocationDisplay } from "@/lib/utils"
-import { getExpenseAmountForProject, getCategoryExpenseForProject, matchesExpenseSearch, getExpenseMatchedDetailSnippet, matchesIncomeSearch, getIncomeMatchedDetailSnippet } from "@/lib/project-utils"
+import { getExpenseAmountForProject, getCategoryExpenseForProject, matchesExpenseSearch, getExpenseMatchedDetailSnippet, matchesIncomeSearch, getIncomeMatchedDetailSnippet, getRecognizedIncomes, getPaidIncomes } from "@/lib/project-utils"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 // Components
 import AddExpenseDialog from "@/components/expenses/add-expense-dialog"
@@ -306,7 +306,7 @@ export default function ProjectDetailClient() {
             (currentUser?.id && e.createdBy === currentUser.id) ||
             (currentUser?.name && e.createdByName === currentUser.name)
         )
-    const allProjectIncomes = allIncomesForProject.filter(i => i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Invoiced' || i.status === 'Accepted')) // Only count Invoices to avoid double counting with Receipts
+    const allProjectIncomes = getRecognizedIncomes(allIncomesForProject) // Deduplicate Invoice <-> Receipt pairs so income is counted once
 
     // 2. Extract available months from both expenses and incomes
     const availableMonths = Array.from(new Set([
@@ -383,14 +383,12 @@ export default function ProjectDetailClient() {
     }, [allIncomesForProject])
 
     const totalInvoicedAllTime = useMemo(() => {
-        return allIncomesForProject
-            .filter(i => i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced'))
+        return getRecognizedIncomes(allIncomesForProject)
             .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
     }, [allIncomesForProject])
 
     const totalPaidAllTime = useMemo(() => {
-        return allIncomesForProject
-            .filter(i => i.type === 'Invoice' && i.status === 'Paid')
+        return getPaidIncomes(allIncomesForProject, allIncomesForProject)
             .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
     }, [allIncomesForProject])
 

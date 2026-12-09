@@ -6,7 +6,7 @@ import { useProjects } from "@/context/project-context"
 import { format, startOfMonth, subMonths, eachMonthOfInterval, startOfWeek, subWeeks, eachWeekOfInterval, parseISO, isSameMonth, isSameWeek, endOfWeek } from "date-fns"
 import { enUS, th } from "date-fns/locale"
 import { useTranslation } from "@/lib/i18n-context"
-import { getExpenseAmountForProject } from "@/lib/project-utils"
+import { getExpenseAmountForProject, getRecognizedIncomes } from "@/lib/project-utils"
 import { TrendingUp, BarChart3, Activity } from "lucide-react"
 
 interface CashFlowChartProps {
@@ -30,6 +30,7 @@ export function CashFlowChart({ projectId }: CashFlowChartProps) {
     // Generate Data
     const data = useMemo(() => {
         const today = new Date()
+        const recognizedIncomes = getRecognizedIncomes(incomes)
 
         if (view === 'monthly') {
             // Last 6 months + Current (7 points)
@@ -48,11 +49,10 @@ export function CashFlowChart({ projectId }: CashFlowChartProps) {
                         .reduce((sum, e) => sum + getExpenseAmountForProject(e, projectId), 0)
                 }
 
-                let monthIncome = incomes
+                let monthIncome = recognizedIncomes
                     .filter(i => {
                         const projectMatch = isAll || i.projectId === projectId
-                        const typeMatch = i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced')
-                        return projectMatch && typeMatch && isSameMonth(parseISO(i.date), month)
+                        return projectMatch && i.date && isSameMonth(parseISO(i.date), month)
                     })
                     .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
@@ -83,11 +83,10 @@ export function CashFlowChart({ projectId }: CashFlowChartProps) {
                         .reduce((sum, e) => sum + getExpenseAmountForProject(e, projectId), 0)
                 }
 
-                let weekIncome = incomes
+                let weekIncome = recognizedIncomes
                     .filter(i => {
                         const projectMatch = isAll || i.projectId === projectId
-                        const typeMatch = i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced')
-                        return projectMatch && typeMatch && isSameWeek(parseISO(i.date), week)
+                        return projectMatch && i.date && isSameWeek(parseISO(i.date), week)
                     })
                     .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useProjects } from "@/context/project-context"
 import { Calendar, Building, Download, FileText, ChevronDown, FileSpreadsheet } from "lucide-react"
+import { getRecognizedIncomes } from "@/lib/project-utils"
 import { generateDashboardReport } from "./dashboard-report-pdf"
 
 interface DownloadReportDialogProps {
@@ -32,16 +33,16 @@ export function DownloadReportDialog({ open, onOpenChange }: DownloadReportDialo
     const handleDownload = async () => {
         setIsGenerating(true)
         try {
-            // 1. Prepare Data (Invoices only to avoid double counting with Receipts)
+            // 1. Prepare Data (Deduplicated recognized incomes to avoid double counting Invoice + Receipt)
             let filteredProjects = [...projects]
-            let filteredIncomes = incomes.filter(i => i.type === 'Invoice' && i.status !== 'Void' && i.status !== 'Draft')
+            let filteredIncomes = getRecognizedIncomes(incomes)
             let filteredExpenses = [...expenses]
             let reportTitle = "Company Performance Report"
 
             // 2. Filter by Scope (Project)
             if (scope === "project" && selectedProjectId) {
                 filteredProjects = projects.filter(p => p.id === selectedProjectId)
-                filteredIncomes = incomes.filter(i => i.projectId === selectedProjectId)
+                filteredIncomes = filteredIncomes.filter(i => i.projectId === selectedProjectId)
                 filteredExpenses = expenses.filter(e => e.projectId === selectedProjectId)
 
                 const projName = projects.find(p => p.id === selectedProjectId)?.name || "Unknown Project"

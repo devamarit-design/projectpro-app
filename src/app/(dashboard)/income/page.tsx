@@ -15,7 +15,7 @@ import { pdf } from "@react-pdf/renderer"
 import { IncomePDF } from "@/components/income/income-pdf"
 import { FinancialPageCover } from "@/components/financials/financial-page-cover"
 import { cn } from "@/lib/utils"
-import { matchesIncomeSearch, getIncomeMatchedDetailSnippet } from "@/lib/project-utils"
+import { matchesIncomeSearch, getIncomeMatchedDetailSnippet, deduplicateIncomes, getPaidIncomes, getRecognizedIncomes } from "@/lib/project-utils"
 
 const documents = [] // Removed hardcoded data
 
@@ -116,13 +116,9 @@ export default function IncomePage() {
     // Calculate Monthly Income
     const currentMonthPrefix = new Date().toISOString().substring(0, 7) // YYYY-MM
 
-    const monthlyTotal = incomes
-        .filter(i =>
-            i.date.startsWith(currentMonthPrefix) &&
-            i.type === 'Invoice' &&
-            (i.status === 'Paid' || i.status === 'Invoiced')
-        )
-        .reduce((sum, i) => sum + i.grandTotal, 0)
+    const monthlyTotal = getRecognizedIncomes(incomes)
+        .filter(i => (i.date || "").startsWith(currentMonthPrefix))
+        .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
     const incomePercent = Math.min(100, Math.round((monthlyTotal / finTargets.incomeMax) * 100))
 
@@ -173,8 +169,9 @@ export default function IncomePage() {
         })
     }, [incomes, projectFilter, monthFilter, customerFilter, technicianFilter, search, projects, users, customers])
 
-    // Summary Card Stats (Exclude Voided documents from amounts)
-    const paidIncomes = React.useMemo(() => baseFilteredIncomes.filter(d => d.status === 'Paid'), [baseFilteredIncomes])
+    // Summary Card Stats (Exclude Voided documents & deduplicate Invoice <-> Receipt pairs)
+    const paidIncomes = React.useMemo(() => getPaidIncomes(baseFilteredIncomes, baseFilteredIncomes), [baseFilteredIncomes])
+    const paidIncomeIds = React.useMemo(() => new Set(paidIncomes.map(d => d.id)), [paidIncomes])
     const pendingInvoices = React.useMemo(() => baseFilteredIncomes.filter(d => d.type === 'Invoice' && d.status !== 'Paid' && d.status !== 'Void'), [baseFilteredIncomes])
     const quotationIncomes = React.useMemo(() => baseFilteredIncomes.filter(d => d.type === 'Quotation' && d.status !== 'Void'), [baseFilteredIncomes])
 
@@ -191,7 +188,7 @@ export default function IncomePage() {
             // Status Card
             let matchesStatusCard = true
             if (statusCardFilter === 'paid') {
-                matchesStatusCard = doc.status === 'Paid'
+                matchesStatusCard = paidIncomeIds.has(doc.id)
             } else if (statusCardFilter === 'pending') {
                 matchesStatusCard = doc.type === 'Invoice' && doc.status !== 'Paid' && doc.status !== 'Void'
             } else if (statusCardFilter === 'quotation') {
@@ -568,7 +565,10 @@ export default function IncomePage() {
                     {sortedMonthsList.map((month, monthIndex) => {
                         const isExpanded = expandedMonths[month] !== undefined ? expandedMonths[month] : monthIndex === 0
                         const monthIncomes = groupedIncomes[month] || []
-                        const monthTotal = monthIncomes.reduce((sum, doc) => doc.status !== 'Void' ? sum + (doc.grandTotal || 0) : sum, 0)
+                        const monthTotal = (filter === "All"
+                            ? deduplicateIncomes(monthIncomes, baseFilteredIncomes)
+                            : monthIncomes.filter(doc => !doc.isDeleted && doc.status !== 'Void')
+                        ).reduce((sum, doc) => sum + (doc.grandTotal || 0), 0)
 
                         let monthDisplay = month
                         if (month !== "Unknown") {

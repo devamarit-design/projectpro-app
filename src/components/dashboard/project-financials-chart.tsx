@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react"
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts"
 import { useProjects } from "@/context/project-context"
-import { getExpenseAmountForProject } from "@/lib/project-utils"
+import { getExpenseAmountForProject, getRecognizedIncomes } from "@/lib/project-utils"
 import { Layers, ArrowUpDown, ExternalLink } from "lucide-react"
 
 interface ProjectFinancialsChartProps {
@@ -16,13 +16,14 @@ export function ProjectFinancialsChart({ onSelectProject }: ProjectFinancialsCha
     const [displayLimit, setDisplayLimit] = useState<number>(5)
 
     const data = useMemo(() => {
+        const recognizedIncomes = getRecognizedIncomes(incomes)
         const list = projects.map(p => {
             const projectExpenses = expenses
                 .filter(e => !e.isDeleted && e.status !== 'Unpaid' && (e.projectId === p.id || e.items?.some(i => i.projectId === p.id)))
                 .reduce((sum, e) => sum + getExpenseAmountForProject(e, p.id), 0)
 
-            const projectIncome = incomes
-                .filter(i => i.projectId === p.id && i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced'))
+            const projectIncome = recognizedIncomes
+                .filter(i => i.projectId === p.id)
                 .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
             const manualIncome = parseInt((p.income || "0").replace(/[^0-9]/g, '')) || 0

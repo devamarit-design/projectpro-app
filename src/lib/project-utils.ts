@@ -352,3 +352,145 @@ export function getIncomeMatchedDetailSnippet(
     return null
 }
 
+function getIncomeItemSignature(doc: IncomeDocument): string {
+    const parts: string[] = []
+    if (Array.isArray(doc.items)) {
+        for (const item of doc.items) {
+            const name = (item.name || '').trim().toLowerCase()
+            const desc = (item.description || '').trim().toLowerCase()
+            const token = [name, desc].filter(Boolean).join(':')
+            if (token) parts.push(token)
+        }
+    }
+    if (Array.isArray(doc.sections)) {
+        for (const sec of doc.sections) {
+            const secName = (sec.name || '').trim().toLowerCase()
+            if (secName) parts.push(secName)
+            if (Array.isArray(sec.items)) {
+                for (const item of sec.items) {
+                    const name = (item.name || '').trim().toLowerCase()
+                    const desc = (item.description || '').trim().toLowerCase()
+                    const token = [name, desc].filter(Boolean).join(':')
+                    if (token) parts.push(token)
+                }
+            }
+        }
+    }
+    return parts.join('|')
+}
+
+function getDateDiffDays(dateA?: string, dateB?: string): number {
+    if (!dateA || !dateB) return Infinity
+    const tA = Date.parse(dateA)
+    const tB = Date.parse(dateB)
+    if (Number.isNaN(tA) || Number.isNaN(tB)) return Infinity
+    return Math.abs(tA - tB) / 86400000
+}
+
+/**
+ * Deduplicates IncomeDocument chains (Quotation -> Invoice -> Receipt) and unlinked 1-to-1
+ * Invoice <-> Receipt pairs so the same underlying revenue is counted only once.
+ */
+export function deduplicateIncomes(
+    docs: IncomeDocument[],
+    referencePool?: IncomeDocument[]
+): IncomeDocument[] {
+    const activeDocs = docs.filter(d => !d.isDeleted && d.status !== 'Void')
+    const pool = (referencePool ?? docs).filter(d => !d.isDeleted && d.status !== 'Void')
+
+    const poolById = new Map(pool.map(d => [d.id, d]))
+    const suppressedIds = new Set<string>()
+    const linkedReceiptIds = new Set<string>()
+    const linkedInvoiceIds = new Set<string>()
+
+    // Pass 1: Explicit referenceDocumentId chains
+    for (const doc of pool) {
+        let curId = doc.referenceDocumentId
+        const visited = new Set<string>([doc.id])
+
+        while (curId && !visited.has(curId)) {
+            visited.add(curId)
+            const anc = poolById.get(curId)
+            if (!anc) break
+            suppressedIds.add(anc.id)
+            if (doc.type === 'Receipt' && anc.type === 'Invoice') {
+                linkedReceiptIds.add(doc.id)
+                linkedInvoiceIds.add(anc.id)
+            }
+            curId = anc.referenceDocumentId
+        }
+    }
+
+    // Pass 2: Unlinked 1-to-1 Invoice <-> Receipt pair deduplication
+    const unmatchedReceipts = pool.filter(
+        d => d.type === 'Receipt' && !suppressedIds.has(d.id) && !linkedReceiptIds.has(d.id)
+    )
+    const availableInvoices = activeDocs.filter(
+        d => d.type === 'Invoice' && !suppressedIds.has(d.id) && !linkedInvoiceIds.has(d.id)
+    )
+    const matchedInvoiceIds = new Set<string>()
+
+    for (const rec of unmatchedReceipts) {
+        const recTotal = Math.round((rec.grandTotal || 0) * 100)
+        const recSig = getIncomeItemSignature(rec)
+
+        const candidates = availableInvoices
+            .filter(inv => {
+                if (matchedInvoiceIds.has(inv.id)) return false
+                if (inv.projectId !== rec.projectId || inv.customerId !== rec.customerId) return false
+                if (Math.round((inv.grandTotal || 0) * 100) !== recTotal) return false
+
+                const invSig = getIncomeItemSignature(inv)
+                const hasSigMatch = Boolean(recSig && invSig && recSig === invSig)
+                const hasStatusDateMatch =
+                    (inv.status === 'Paid' || inv.status === 'Invoiced') &&
+                    getDateDiffDays(inv.date, rec.date) <= 45
+
+                return hasSigMatch || hasStatusDateMatch
+            })
+            .sort((a, b) => {
+                const aSig = getIncomeItemSignature(a)
+                const bSig = getIncomeItemSignature(b)
+                const aSigRank = (recSig && aSig && recSig === aSig) ? 0 : 1
+                const bSigRank = (recSig && bSig && recSig === bSig) ? 0 : 1
+                if (aSigRank !== bSigRank) return aSigRank - bSigRank
+                return getDateDiffDays(a.date, rec.date) - getDateDiffDays(b.date, rec.date)
+            })
+
+        if (candidates.length > 0) {
+            const best = candidates[0]
+            matchedInvoiceIds.add(best.id)
+            suppressedIds.add(best.id)
+        }
+    }
+
+    return activeDocs.filter(d => !suppressedIds.has(d.id))
+}
+
+/**
+ * Returns Paid non-Quotation income documents deduplicated across Invoice <-> Receipt pairs.
+ */
+export function getPaidIncomes(
+    docs: IncomeDocument[],
+    referencePool?: IncomeDocument[]
+): IncomeDocument[] {
+    const eligible = docs.filter(d => !d.isDeleted && d.status === 'Paid' && d.type !== 'Quotation')
+    return deduplicateIncomes(eligible, referencePool ?? docs)
+}
+
+/**
+ * Returns recognized revenue documents (Accepted/Invoiced/Paid Invoices + non-Draft Receipts),
+ * deduplicated so Invoice + Receipt pairs and Quotation chains are counted once.
+ */
+export function getRecognizedIncomes(allIncomes: IncomeDocument[]): IncomeDocument[] {
+    const eligible = allIncomes.filter(i =>
+        !i.isDeleted &&
+        i.status !== 'Void' &&
+        (
+            (i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced')) ||
+            (i.type === 'Receipt' && i.status !== 'Draft')
+        )
+    )
+    return deduplicateIncomes(eligible, allIncomes)
+}
+

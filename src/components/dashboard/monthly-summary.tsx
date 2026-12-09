@@ -1,6 +1,7 @@
 "use client"
 
 import { useProjects } from "@/context/project-context"
+import { getRecognizedIncomes } from "@/lib/project-utils"
 import { format, startOfMonth, subMonths, eachMonthOfInterval, parseISO, isSameMonth } from "date-fns"
 import { enUS, th } from "date-fns/locale"
 import { useTranslation } from "@/lib/i18n-context"
@@ -15,13 +16,15 @@ export function MonthlySummary() {
     const start = startOfMonth(subMonths(today, 5)) // Last 6 months inclusive
     const months = eachMonthOfInterval({ start, end: today }).reverse() // Newest first
 
+    const recognizedIncomes = getRecognizedIncomes(incomes)
+
     const data = months.map(month => {
         const monthExpenses = expenses
-            .filter(e => isSameMonth(parseISO(e.date), month))
+            .filter(e => e.date && isSameMonth(parseISO(e.date), month))
             .reduce((sum, e) => sum + e.totalValue, 0)
 
-        const monthIncome = incomes
-            .filter(i => i.type === 'Invoice' && (i.status === 'Paid' || i.status === 'Accepted' || i.status === 'Invoiced') && isSameMonth(parseISO(i.date), month))
+        const monthIncome = recognizedIncomes
+            .filter(i => i.date && isSameMonth(parseISO(i.date), month))
             .reduce((sum, i) => sum + (i.grandTotal || 0), 0)
 
         const net = monthIncome - monthExpenses
