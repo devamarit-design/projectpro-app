@@ -8,6 +8,18 @@ export async function POST(req: Request) {
         const { taskTitle, taskDescription, teamMembers, projectContext, orgId } = await req.json();
         await requireOrganizationAccess(req, orgId);
 
+        if (typeof taskTitle !== "string" || !taskTitle.trim() || !Array.isArray(teamMembers)) {
+            return NextResponse.json(
+                { error: "Invalid request payload" },
+                { status: 400 }
+            );
+        }
+
+        const safeTaskTitle = taskTitle.slice(0, 300);
+        const safeTaskDescription = typeof taskDescription === "string" ? taskDescription.slice(0, 2000) : "No description provided.";
+        const safeProjectContext = typeof projectContext === "string" ? projectContext.slice(0, 500) : "General Construction Project";
+        const safeTeamMembers = teamMembers.slice(0, 100);
+
         const apiKey = process.env.GEMINI_API_KEY;
         if (!apiKey) {
             return NextResponse.json(
@@ -22,16 +34,16 @@ export async function POST(req: Request) {
         const prompt = `
       You are an AI Project Manager Assistant.
       
-      Task: "${taskTitle}"
-      Description: "${taskDescription || "No description provided."}"
-      Project Context: "${projectContext || "General Construction Project"}"
+      Task: "${safeTaskTitle}"
+      Description: "${safeTaskDescription}"
+      Project Context: "${safeProjectContext}"
       
       Team Members (Candidates):
-      ${JSON.stringify(teamMembers.map((m: any) => ({
-            id: m.id,
-            name: m.name,
-            role: m.role,
-            skills: m.skills || []
+      ${JSON.stringify(safeTeamMembers.map((m: any) => ({
+            id: m?.id,
+            name: m?.name,
+            role: m?.role,
+            skills: Array.isArray(m?.skills) ? m.skills : []
         })), null, 2)}
       
       Your Goal: Select the ONE best assignee for this task based on their role and skills.

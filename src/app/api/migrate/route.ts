@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { db } from "@/lib/firebase"
-import { collection, getDocs, writeBatch, doc } from "firebase/firestore"
+import { db } from "@/lib/firebase-admin"
 import { authErrorResponse, requireSystemAdmin } from "@/lib/api-auth"
 
 // Collections to migrate
@@ -24,7 +23,13 @@ export async function POST(request: NextRequest) {
         return authErrorResponse(error) ?? NextResponse.json({ error: "Authentication failed" }, { status: 500 })
     }
 
-    const results: any[] = []
+    const results: Array<{
+        collection: string
+        total: number
+        migrated: number
+        skipped: number
+        errors: string[]
+    }> = []
 
     for (const colName of COLLECTIONS) {
         const result = {
@@ -36,10 +41,10 @@ export async function POST(request: NextRequest) {
         }
 
         try {
-            const snapshot = await getDocs(collection(db, colName))
+            const snapshot = await db.collection(colName).get()
             result.total = snapshot.docs.length
 
-            const batch = writeBatch(db)
+            let batch = db.batch()
             let batchCount = 0
 
             for (const docSnap of snapshot.docs) {
@@ -52,14 +57,14 @@ export async function POST(request: NextRequest) {
                 }
 
                 // Migrate: copy teamId to orgId
-                const docRef = doc(db, colName, docSnap.id)
-                batch.update(docRef, { orgId: data.teamId })
+                batch.update(docSnap.ref, { orgId: data.teamId })
                 result.migrated++
                 batchCount++
 
                 // Commit in batches of 500
                 if (batchCount >= 500) {
                     await batch.commit()
+                    batch = db.batch()
                     batchCount = 0
                 }
             }
@@ -69,7 +74,8 @@ export async function POST(request: NextRequest) {
                 await batch.commit()
             }
         } catch (error) {
-            result.errors.push(error instanceof Error ? error.message : 'Unknown error')
+            console.error(`Migration error in ${colName}:`, error)
+            result.errors.push("Failed to migrate collection")
         }
 
         results.push(result)

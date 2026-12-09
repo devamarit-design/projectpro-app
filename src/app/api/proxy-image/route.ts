@@ -1,36 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authErrorResponse, requireAuthenticatedUser } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
-    const { searchParams } = new URL(req.url);
-    let url = searchParams.get('url');
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+const MAX_REDIRECTS = 3;
 
-    if (!url) {
-        return new NextResponse('Missing URL parameter', { status: 400 });
-    }
+const ALLOWED_IMAGE_CONTENT_TYPES = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+    'image/avif',
+    'image/bmp',
+    'image/x-icon',
+    'image/vnd.microsoft.icon',
+]);
 
-    // In case the query was double-encoded or had unencoded &params (e.g. Firebase token)
-    const rawUrl = req.url;
-    const urlIdx = rawUrl.indexOf('url=');
-    if (urlIdx !== -1) {
-        const rawTarget = rawUrl.slice(urlIdx + 4);
-        if (rawTarget.startsWith('http%3A') || rawTarget.startsWith('https%3A')) {
-            try {
-                url = decodeURIComponent(rawTarget);
-            } catch {
-                // Keep url as is
-            }
-        } else if (rawTarget.startsWith('http://') || rawTarget.startsWith('https://')) {
-            url = rawTarget;
-        }
-    }
-
+function isAllowedImageUrl(urlString: string): URL | null {
     try {
-        const target = new URL(url);
+        const target = new URL(urlString);
+        if (target.protocol !== 'https:') return null;
+        if (target.username || target.password) return null;
+
         const host = target.hostname.toLowerCase();
-        const isAllowedHost = 
+        const isAllowedHost =
             host === 'firebasestorage.googleapis.com' ||
             host === 'storage.googleapis.com' ||
             host.endsWith('.firebasestorage.app') ||
@@ -38,39 +32,85 @@ export async function GET(req: NextRequest) {
             host === 'lh3.googleusercontent.com' ||
             host === 'images.unsplash.com';
 
-        if (target.protocol !== 'https:' || !isAllowedHost) {
-            // For non-whitelisted hosts, enforce strict authentication
-            await requireAuthenticatedUser(req);
-        }
-
-        const response = await fetch(target.toString(), {
-            redirect: 'follow',
-            signal: AbortSignal.timeout(10_000)
-        });
-
-        if (!response.ok) {
-            return new NextResponse(`Failed to fetch image: ${response.statusText}`, { status: response.status });
-        }
-
-        const contentType = response.headers.get('Content-Type') || '';
-        if (!contentType.toLowerCase().startsWith('image/')) {
-            return NextResponse.json({ error: 'Remote resource is not an image' }, { status: 415 });
-        }
-        const arrayBuffer = await response.arrayBuffer();
-
-        return new NextResponse(arrayBuffer, {
-            headers: {
-                'Content-Type': contentType,
-                'Access-Control-Allow-Origin': '*',
-                'Access-Control-Allow-Methods': 'GET, OPTIONS',
-                'Cache-Control': 'public, max-age=3600'
-            }
-        });
-    } catch (error) {
-        const authResponse = authErrorResponse(error);
-        if (authResponse) return authResponse;
-        console.error('Proxy error:', error);
-        return new NextResponse('Internal Server Error', { status: 500 });
+        return isAllowedHost ? target : null;
+    } catch {
+        return null;
     }
 }
 
+async function fetchWithValidatedRedirects(initialTarget: URL): Promise<Response> {
+    let currentUrl = initialTarget;
+
+    for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+        const response = await fetch(currentUrl.toString(), {
+            redirect: 'manual',
+            signal: AbortSignal.timeout(10_000),
+        });
+
+        if (response.status >= 300 && response.status < 400) {
+            const location = response.headers.get('location');
+            if (!location || redirects === MAX_REDIRECTS) {
+                throw new Error('Too many or invalid redirects');
+            }
+            const nextUrl = isAllowedImageUrl(new URL(location, currentUrl).toString());
+            if (!nextUrl) {
+                throw new Error('Redirect target is not allowed');
+            }
+            currentUrl = nextUrl;
+            continue;
+        }
+
+        return response;
+    }
+
+    throw new Error('Too many redirects');
+}
+
+export async function GET(req: NextRequest) {
+    const { searchParams } = new URL(req.url);
+    const url = searchParams.get('url');
+
+    if (!url) {
+        return new NextResponse('Missing URL parameter', { status: 400 });
+    }
+
+    const target = isAllowedImageUrl(url);
+    if (!target) {
+        return NextResponse.json({ error: 'Image host or protocol is not allowed' }, { status: 400 });
+    }
+
+    try {
+        const response = await fetchWithValidatedRedirects(target);
+
+        if (!response.ok) {
+            return new NextResponse('Failed to fetch image', { status: response.status });
+        }
+
+        const rawContentType = (response.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+        if (!ALLOWED_IMAGE_CONTENT_TYPES.has(rawContentType)) {
+            return NextResponse.json({ error: 'Remote resource is not a supported image type' }, { status: 415 });
+        }
+
+        const contentLength = Number(response.headers.get('Content-Length') || '0');
+        if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BYTES) {
+            return NextResponse.json({ error: 'Image exceeds maximum allowed size' }, { status: 413 });
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+            return NextResponse.json({ error: 'Image exceeds maximum allowed size' }, { status: 413 });
+        }
+
+        return new NextResponse(arrayBuffer, {
+            headers: {
+                'Content-Type': rawContentType,
+                'Cache-Control': 'public, max-age=3600',
+                'X-Content-Type-Options': 'nosniff',
+                'Content-Security-Policy': "default-src 'none'; sandbox",
+            },
+        });
+    } catch (error) {
+        console.error('Proxy error:', error);
+        return new NextResponse('Failed to proxy image', { status: 502 });
+    }
+}

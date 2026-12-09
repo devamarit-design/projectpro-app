@@ -158,32 +158,36 @@ export function DownloadReportDialog({ open, onOpenChange }: DownloadReportDialo
         incomes: any[]
         expenses: any[]
     }) => {
+        const escapeHtml = (val: unknown) =>
+            String(val ?? '').replace(/[&<>'"]/g, (ch) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            })[ch] ?? ch)
         const formatCurrency = (amt: number) => amt.toLocaleString('th-TH', { minimumFractionDigits: 2 })
         const formatDate = (d: string) => d ? new Date(d).toLocaleDateString('th-TH') : '-'
 
         const projectRows = data.projects.slice(0, 10).map(p => `
             <tr>
-                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${p.name}</td>
-                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${p.customer || '-'}</td>
-                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb; text-align: right;">${p.progress || 0}%</td>
-                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${p.status}</td>
+                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(p.name)}</td>
+                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(p.customer || '-')}</td>
+                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb; text-align: right;">${Number(p.progress) || 0}%</td>
+                <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(p.status)}</td>
             </tr>
         `).join('')
 
         const incomeRows = data.incomes.slice(0, 10).map(i => `
             <tr>
-                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${formatDate(i.date)}</td>
-                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${i.documentNumber} (${i.type})</td>
-                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${i.status}</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${escapeHtml(formatDate(i.date))}</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${escapeHtml(i.documentNumber)} (${escapeHtml(i.type)})</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${escapeHtml(i.status)}</td>
                 <td style="padding: 6px; border-bottom: 1px solid #f3f4f6; text-align: right; color: #10b981;">+฿${formatCurrency(i.grandTotal || 0)}</td>
             </tr>
         `).join('')
 
         const expenseRows = data.expenses.slice(0, 10).map(e => `
             <tr>
-                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${formatDate(e.date)}</td>
-                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${e.title}</td>
-                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${e.category}</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${escapeHtml(formatDate(e.date))}</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${escapeHtml(e.title)}</td>
+                <td style="padding: 6px; border-bottom: 1px solid #f3f4f6;">${escapeHtml(e.category)}</td>
                 <td style="padding: 6px; border-bottom: 1px solid #f3f4f6; text-align: right; color: #ef4444;">-฿${formatCurrency(e.totalValue || 0)}</td>
             </tr>
         `).join('')
@@ -193,7 +197,7 @@ export function DownloadReportDialog({ open, onOpenChange }: DownloadReportDialo
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <title>รายงานภาพรวม - ${data.companyName}</title>
+    <title>รายงานภาพรวม - ${escapeHtml(data.companyName)}</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap');
         @page { size: A4; margin: 15mm; }
@@ -223,10 +227,10 @@ export function DownloadReportDialog({ open, onOpenChange }: DownloadReportDialo
     <div class="header">
         <div>
             <h1>รายงานภาพรวม</h1>
-            <p style="color: #6b7280;">${data.companyName}</p>
+            <p style="color: #6b7280;">${escapeHtml(data.companyName)}</p>
         </div>
         <div class="meta">
-            <p>ช่วงเวลา: ${data.dateRange}</p>
+            <p>ช่วงเวลา: ${escapeHtml(data.dateRange)}</p>
             <p>สร้างเมื่อ: ${new Date().toLocaleDateString('th-TH')}</p>
         </div>
     </div>

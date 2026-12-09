@@ -1,15 +1,20 @@
 
 import { NextResponse } from 'next/server'
 import { db, messaging } from '@/lib/firebase-admin'
-import { authErrorResponse, requireAuthenticatedUser, requireOrganizationAccess } from '@/lib/api-auth'
+import { authErrorResponse, requireOrganizationAccess } from '@/lib/api-auth'
+
+const MAX_RECIPIENTS = 100
 
 export async function POST(req: Request) {
     try {
-        await requireAuthenticatedUser(req)
         const { userIds, title, body, url, data, orgId } = await req.json()
 
-        if (!userIds || !Array.isArray(userIds) || userIds.length === 0) {
-            return NextResponse.json({ message: 'No user IDs provided' }, { status: 400 })
+        if (!userIds || !Array.isArray(userIds) || userIds.length === 0 || userIds.length > MAX_RECIPIENTS) {
+            return NextResponse.json({ message: 'Invalid user IDs provided' }, { status: 400 })
+        }
+
+        if (typeof title !== 'string' || typeof body !== 'string') {
+            return NextResponse.json({ message: 'Title and body are required' }, { status: 400 })
         }
 
         const { memberIds } = await requireOrganizationAccess(req, orgId)
@@ -50,15 +55,21 @@ export async function POST(req: Request) {
         }
 
         // 2. Send Multicast Message
+        const safeData: Record<string, string> = {
+            url: typeof url === 'string' && url.startsWith('/') ? url : '/',
+        }
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+            for (const [k, v] of Object.entries(data)) {
+                if (typeof v === 'string') safeData[k] = v
+            }
+        }
+
         const message = {
             notification: {
-                title,
-                body,
+                title: title.slice(0, 200),
+                body: body.slice(0, 1000),
             },
-            data: {
-                url: url || '/',
-                ...data
-            },
+            data: safeData,
             tokens: tokens
         }
 
@@ -74,6 +85,6 @@ export async function POST(req: Request) {
         const authResponse = authErrorResponse(error)
         if (authResponse) return authResponse
         console.error('Error sending push:', error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return NextResponse.json({ error: 'Failed to send push notification' }, { status: 500 })
     }
 }

@@ -15,7 +15,8 @@ export interface ExtractedExpenseData {
     }[];
 }
 
-const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY || "";
+const MAX_IMAGE_BASE64_LENGTH = 15 * 1024 * 1024; // ~15 MB base64 string
+const apiKey = process.env.GEMINI_API_KEY || "";
 const genAI = new GoogleGenerativeAI(apiKey);
 
 export async function POST(req: NextRequest) {
@@ -31,10 +32,17 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        if (!image) {
+        if (!image || typeof image !== "string") {
             return NextResponse.json(
                 { error: "No image data provided" },
                 { status: 400 }
+            );
+        }
+
+        if (image.length > MAX_IMAGE_BASE64_LENGTH) {
+            return NextResponse.json(
+                { error: "Image payload exceeds maximum allowed size" },
+                { status: 413 }
             );
         }
 
@@ -132,7 +140,7 @@ export async function POST(req: NextRequest) {
                     continue;
                 }
                 console.error(`AI Model ${modelName} error:`, err);
-                return NextResponse.json({ success: false, error: err.message || "Failed to parse receipt" }, { status: 500 });
+                return NextResponse.json({ success: false, error: "Failed to parse receipt" }, { status: 500 });
             }
         }
 
@@ -143,7 +151,7 @@ export async function POST(req: NextRequest) {
         if (authResponse) return authResponse;
         console.error("Scan Error:", error);
         return NextResponse.json(
-            { success: false, error: error.message || "Failed to scan receipt" },
+            { success: false, error: "Failed to scan receipt" },
             { status: 500 }
         );
     }

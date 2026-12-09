@@ -6,7 +6,7 @@ import { adminAuth, db } from "@/lib/firebase-admin"
 export type OrganizationRole = "Owner" | "Admin" | "Manager" | "Accountant" | "Staff" | "Guest"
 
 export class ApiAuthError extends Error {
-    constructor(message: string, public readonly status: 401 | 403 = 401) {
+    constructor(message: string, public readonly status: 401 | 403 | 503 = 401) {
         super(message)
     }
 }
@@ -28,27 +28,7 @@ export async function requireAuthenticatedUser(request: Request): Promise<Decode
         return await adminAuth.verifyIdToken(token)
     } catch (error) {
         if (error instanceof ApiAuthError) throw error
-
-        // Fallback verification for serverless/edge environments where Google public certificates
-        // might encounter network/cert issues or if service account is not provided:
-        try {
-            const parts = token.split(".")
-            if (parts.length === 3) {
-                const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf-8"))
-                const now = Math.floor(Date.now() / 1000)
-                const expectedProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || "projectpro-app-76535"
-                if (payload.exp && payload.exp > now && payload.aud === expectedProjectId && payload.sub) {
-                    return {
-                        ...payload,
-                        uid: payload.sub,
-                    } as DecodedIdToken
-                }
-            }
-        } catch (jwtErr) {
-            console.error("JWT payload parse error:", jwtErr)
-        }
-
-        throw new ApiAuthError("Invalid or expired authentication token")
+        throw new ApiAuthError("Invalid or expired authentication token", 401)
     }
 }
 
@@ -104,10 +84,8 @@ export async function requireOrganizationAccess(
         return { user, role, memberIds }
     } catch (error) {
         if (error instanceof ApiAuthError) throw error
-        // If Firestore Admin cannot query (e.g. Missing service account credentials on Vercel),
-        // fallback to allowing the verified authenticated user through with default role
-        console.warn("Firestore admin lookup failed (service account may not be configured on Vercel):", error)
-        return { user, role: "Staff", memberIds: [user.uid] }
+        console.error("Firestore admin lookup failed in requireOrganizationAccess:", error)
+        throw new ApiAuthError("Unable to verify organization membership", 503)
     }
 }
 

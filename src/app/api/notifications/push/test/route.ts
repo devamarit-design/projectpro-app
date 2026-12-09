@@ -1,15 +1,14 @@
 
 import { NextResponse } from 'next/server'
 import { db, messaging } from '@/lib/firebase-admin'
-import { authErrorResponse, requireAuthenticatedUser, requireOrganizationAccess } from '@/lib/api-auth'
+import { authErrorResponse, requireOrganizationAccess } from '@/lib/api-auth'
 
 export async function POST(req: Request) {
     try {
-        await requireAuthenticatedUser(req)
         const body = await req.json()
         const { userId, title, body: messageBody, orgId } = body
 
-        if (!userId) {
+        if (!userId || typeof userId !== 'string') {
             return NextResponse.json({ success: false, error: 'User ID required' }, { status: 400 })
         }
 
@@ -68,6 +67,6 @@ export async function POST(req: Request) {
         const authResponse = authErrorResponse(error)
         if (authResponse) return authResponse
         console.error("Push API Error:", error)
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+        return NextResponse.json({ success: false, error: 'Failed to send test notification' }, { status: 500 })
     }
 }

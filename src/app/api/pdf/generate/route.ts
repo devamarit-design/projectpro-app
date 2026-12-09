@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import puppeteer from 'puppeteer'
 import { authErrorResponse, requireAuthenticatedUser } from '@/lib/api-auth'
 
+const MAX_HTML_BYTES = 5 * 1024 * 1024 // 5 MB
+
 // PDF generation using Puppeteer - renders actual preview page for pixel-perfect output
 export async function POST(request: NextRequest) {
+    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null
     try {
         await requireAuthenticatedUser(request)
         const body = await request.json()
@@ -14,7 +17,14 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'URL or HTML is required' }, { status: 400 })
         }
 
+        if (html !== undefined && (typeof html !== 'string' || html.length > MAX_HTML_BYTES)) {
+            return NextResponse.json({ error: 'Invalid or oversized HTML payload' }, { status: 400 })
+        }
+
         if (url) {
+            if (typeof url !== 'string') {
+                return NextResponse.json({ error: 'Invalid URL' }, { status: 400 })
+            }
             const target = new URL(url, request.nextUrl.origin)
             if (target.origin !== request.nextUrl.origin) {
                 return NextResponse.json({ error: 'Only same-origin preview URLs are allowed' }, { status: 400 })
@@ -23,7 +33,7 @@ export async function POST(request: NextRequest) {
         }
 
         // Launch Puppeteer with full Chrome
-        const browser = await puppeteer.launch({
+        browser = await puppeteer.launch({
             headless: true,
             args: [
                 '--no-sandbox',
@@ -82,6 +92,8 @@ export async function POST(request: NextRequest) {
                 timeout: 30000
             })
         } else if (html) {
+            // Prevent arbitrary script execution when rendering user-supplied HTML
+            await page.setJavaScriptEnabled(false)
             await page.setContent(html, {
                 waitUntil: 'networkidle0',
                 timeout: 30000
@@ -121,10 +133,8 @@ export async function POST(request: NextRequest) {
             preferCSSPageSize: true
         })
 
-        await browser.close()
-
         // URL-encode the filename to handle Thai characters
-        const safeFilename = encodeURIComponent(filename)
+        const safeFilename = encodeURIComponent(typeof filename === 'string' ? filename : 'document.pdf')
 
         // Return PDF as response
         return new NextResponse(Buffer.from(pdfBuffer), {
@@ -140,9 +150,13 @@ export async function POST(request: NextRequest) {
         if (authResponse) return authResponse
         console.error('PDF generation error:', error)
         return NextResponse.json(
-            { error: 'Failed to generate PDF', details: String(error) },
+            { error: 'Failed to generate PDF' },
             { status: 500 }
         )
+    } finally {
+        if (browser) {
+            await browser.close().catch(() => undefined)
+        }
     }
 }
 

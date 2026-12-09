@@ -1,29 +1,48 @@
-
 import { NextResponse } from 'next/server';
 import { sendEmail } from '@/lib/email';
-import { authErrorResponse, requireAuthenticatedUser, requireOrganizationAccess } from '@/lib/api-auth';
+import { authErrorResponse, requireOrganizationAccess } from '@/lib/api-auth';
 import { db } from '@/lib/firebase-admin';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function escapeHtml(value: string) {
     return value.replace(/[&<>'"]/g, (character) => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-    })[character] ?? character)
+    })[character] ?? character);
+}
+
+function validateInviteLink(inviteLink: unknown, requestUrl: string): string | null {
+    if (typeof inviteLink !== 'string') return null;
+    try {
+        const parsed = new URL(inviteLink);
+        const requestOrigin = new URL(requestUrl).origin;
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+        if (parsed.origin !== requestOrigin && parsed.origin !== 'https://hipsloth.app') return null;
+        if (parsed.pathname !== '/org/join') return null;
+        return parsed.toString();
+    } catch {
+        return null;
+    }
 }
 
 export async function POST(req: Request) {
     try {
-        await requireAuthenticatedUser(req);
         const body = await req.json();
         const { to, orgId, inviteLink, inviteCode } = body;
 
-        if (!to || !orgId || !inviteLink) {
-            return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+        if (typeof to !== 'string' || !EMAIL_REGEX.test(to) || typeof orgId !== 'string' || !orgId || !inviteLink) {
+            return NextResponse.json({ error: 'Invalid or missing required fields' }, { status: 400 });
+        }
+
+        const validatedLink = validateInviteLink(inviteLink, req.url);
+        if (!validatedLink) {
+            return NextResponse.json({ error: 'Invalid invite link' }, { status: 400 });
         }
 
         await requireOrganizationAccess(req, orgId, ['Owner', 'Admin']);
         const orgSnapshot = await db.collection('organizations').doc(orgId).get();
         const orgName = escapeHtml(String(orgSnapshot.data()?.name || 'your organization'));
-        const safeInviteLink = escapeHtml(String(inviteLink));
+        const safeInviteLink = escapeHtml(validatedLink);
         const safeInviteCode = escapeHtml(String(inviteCode || orgId));
 
         const result = await sendEmail({
@@ -35,7 +54,7 @@ export async function POST(req: Request) {
         if (result.success) {
             return NextResponse.json(result.data);
         } else {
-            return NextResponse.json({ error: result.error }, { status: 500 });
+            return NextResponse.json({ error: 'Failed to send invitation email' }, { status: 500 });
         }
     } catch (error) {
         const authResponse = authErrorResponse(error);

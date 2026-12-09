@@ -3,7 +3,8 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { requireOrganizationAccess } from "@/lib/api-auth";
 
-const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY || "";
+const MAX_IMAGE_BASE64_LENGTH = 15 * 1024 * 1024;
+const apiKey = process.env.GEMINI_API_KEY || "";
 const genAI = new GoogleGenerativeAI(apiKey);
 
 export interface ExtractedExpenseData {
@@ -40,6 +41,10 @@ export async function analyzeReceipt(base64Image: string, authToken: string, org
     if (!apiKey) {
         console.error("Missing Gemini API Key");
         return { success: false, error: "Missing API Key configuration. Please check Vercel settings." };
+    }
+
+    if (!base64Image || typeof base64Image !== "string" || base64Image.length > MAX_IMAGE_BASE64_LENGTH) {
+        return { success: false, error: "Invalid or oversized image payload." };
     }
 
     const MODELS_TO_TRY = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];

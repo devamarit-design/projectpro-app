@@ -3,15 +3,16 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/firebase-admin'
 import { format, isPast, isToday, parseISO, isValid } from 'date-fns'
 import { th } from 'date-fns/locale'
-import { authErrorResponse, requireAuthenticatedUser, requireOrganizationAccess } from '@/lib/api-auth'
+import { authErrorResponse, requireOrganizationAccess } from '@/lib/api-auth'
+
+const TELEGRAM_BOT_TOKEN_REGEX = /^\d+:[A-Za-z0-9_-]{20,}$/
 
 export async function POST(req: Request) {
     try {
-        await requireAuthenticatedUser(req)
         const body = await req.json()
-        const { orgId, type } = body
+        const { orgId } = body
 
-        if (!orgId) {
+        if (!orgId || typeof orgId !== 'string') {
             return NextResponse.json({ success: false, error: 'Org ID required' }, { status: 400 })
         }
 
@@ -28,6 +29,10 @@ export async function POST(req: Request) {
 
         if (!telegram || !telegram.enabled || !telegram.botToken || !telegram.chatId) {
             return NextResponse.json({ success: false, error: 'Telegram not configured' }, { status: 400 })
+        }
+
+        if (typeof telegram.botToken !== 'string' || !TELEGRAM_BOT_TOKEN_REGEX.test(telegram.botToken)) {
+            return NextResponse.json({ success: false, error: 'Invalid Telegram bot token configuration' }, { status: 400 })
         }
 
         // 2. Fetch Active Tasks
@@ -105,6 +110,7 @@ export async function POST(req: Request) {
         const response = await fetch(`https://api.telegram.org/bot${telegram.botToken}/sendMessage`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: AbortSignal.timeout(10_000),
             body: JSON.stringify({
                 chat_id: telegram.chatId,
                 text: message,
@@ -116,7 +122,7 @@ export async function POST(req: Request) {
 
         if (!data.ok) {
             console.error("Telegram Send Error:", data)
-            return NextResponse.json({ success: false, error: data.description }, { status: 500 })
+            return NextResponse.json({ success: false, error: 'Failed to send Telegram message' }, { status: 500 })
         }
 
         return NextResponse.json({ success: true })
@@ -125,6 +131,6 @@ export async function POST(req: Request) {
         const authResponse = authErrorResponse(error)
         if (authResponse) return authResponse
         console.error("Telegram API Error:", error)
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+        return NextResponse.json({ success: false, error: 'Internal Server Error' }, { status: 500 })
     }
 }

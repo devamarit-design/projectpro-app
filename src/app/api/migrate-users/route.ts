@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { db } from "@/lib/firebase"
-import { collection, getDocs, writeBatch, doc } from "firebase/firestore"
+import { db } from "@/lib/firebase-admin"
 import { authErrorResponse, requireSystemAdmin } from "@/lib/api-auth"
 
 export async function POST(request: NextRequest) {
@@ -18,30 +17,29 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-        const snapshot = await getDocs(collection(db, "users"))
+        const snapshot = await db.collection("users").get()
         result.total = snapshot.docs.length
 
-        const batch = writeBatch(db)
+        let batch = db.batch()
         let batchCount = 0
 
         for (const docSnap of snapshot.docs) {
             const data = docSnap.data()
 
-            // Check if needs migration
             // Condition: Has teamIds AND (no orgIds OR orgIds is empty)
             const hasTeamIds = Array.isArray(data.teamIds) && data.teamIds.length > 0
             const hasOrgIds = Array.isArray(data.orgIds) && data.orgIds.length > 0
 
             if (hasTeamIds && !hasOrgIds) {
-                const docRef = doc(db, "users", docSnap.id)
-                // Copy teamIds to orgIds
-                batch.update(docRef, { orgId: null, orgIds: data.teamIds })
-                // Note: We also clear single 'orgId' if it exists to avoid confusion, 
-                // but mainly populating 'orgIds' array.
-                // Wait, User interface uses orgIds: string[].
-
+                batch.update(docSnap.ref, { orgId: null, orgIds: data.teamIds })
                 result.migrated++
                 batchCount++
+
+                if (batchCount >= 500) {
+                    await batch.commit()
+                    batch = db.batch()
+                    batchCount = 0
+                }
             } else {
                 result.skipped++
             }
@@ -50,9 +48,9 @@ export async function POST(request: NextRequest) {
         if (batchCount > 0) {
             await batch.commit()
         }
-
     } catch (error) {
-        result.errors.push(error instanceof Error ? error.message : 'Unknown error')
+        console.error("User migration error:", error)
+        result.errors.push("Failed to migrate users")
     }
 
     return NextResponse.json({
