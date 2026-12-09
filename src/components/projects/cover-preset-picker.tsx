@@ -18,6 +18,7 @@ import {
 } from "@/lib/project-themes"
 import { ProjectCoverGraphic } from "@/components/projects/project-cover-graphic"
 import { SafeBackdrop } from "@/components/ui/safe-backdrop"
+import { toast } from "sonner"
 
 interface CoverPresetPickerProps {
     value?: string
@@ -373,6 +374,7 @@ export function CoverPresetModal({
             setSelectedUrl(uploadedUrl)
         } catch (err) {
             console.error("Upload custom file failed:", err)
+            toast.error("อัปโหลดรูปภาพหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         } finally {
             setIsUploading(false)
         }
@@ -402,6 +404,7 @@ export function CoverPresetModal({
             onClose()
         } catch (err) {
             console.error("Failed to save cover image", err)
+            toast.error("บันทึกภาพหน้าปกไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         } finally {
             setIsSaving(false)
         }

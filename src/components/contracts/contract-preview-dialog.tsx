@@ -98,9 +98,9 @@ export function ContractPreviewDialog({ isOpen, onClose, contract, onEdit }: Con
 
     const handleSaveToDrive = async () => {
         if (!currentOrg) return
+        setIsSavingToDrive(true)
+        const toastId = toast.loading("กำลังเตรียมเอกสาร...")
         try {
-            setIsSavingToDrive(true)
-            const toastId = toast.loading("กำลังเตรียมเอกสาร...")
 
             const { pdf } = await import("@react-pdf/renderer")
             const { ContractDocument } = await import("./contract-document")
@@ -176,7 +176,7 @@ export function ContractPreviewDialog({ isOpen, onClose, contract, onEdit }: Con
             }
         } catch (error) {
             console.error("Error saving contract to drive:", error)
-            toast.error("เกิดข้อผิดพลาดในการบันทึก")
+            toast.error("เกิดข้อผิดพลาดในการบันทึก", { id: toastId })
         } finally {
             setIsSavingToDrive(false)
         }

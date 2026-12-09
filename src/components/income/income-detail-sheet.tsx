@@ -1,7 +1,7 @@
 import { IncomeDocument, useProjects, IncomeType } from "@/context/project-context"
 import { useTranslation } from "@/lib/i18n-context"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { X, Calendar, User, Briefcase, FileText, Download, Printer, Send, CheckCircle, FilePlus, Archive, ArrowRight, Edit, Trash2 } from "lucide-react"
+import { X, Calendar, User, Briefcase, FileText, Download, Printer, Send, CheckCircle, FilePlus, Archive, ArrowRight, Edit, Trash2, Loader2 } from "lucide-react"
 import { useState, useEffect } from "react"
 import { DocumentPreview } from "./document-preview"
 import { AddIncomeDialog } from "./add-income-dialog"
@@ -18,6 +18,8 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
     const { t } = useTranslation()
     const [showPreview, setShowPreview] = useState(false)
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [isDeleting, setIsDeleting] = useState(false)
 
     // Dialog State
     const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -41,6 +43,8 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
     }
 
     const handleCreateNext = async (targetType: IncomeType) => {
+        if (isSubmitting) return
+        setIsSubmitting(true)
         try {
             // Generate new document number
             const docNumber = generateNextDocumentNumber(targetType, incomes, new Date().toISOString().split('T')[0])
@@ -91,11 +95,15 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
         } catch (error: any) {
             console.error("Failed to create next document:", error)
             toast.error(`สร้างเอกสารไม่สำเร็จ: ${error?.message || "เกิดข้อผิดพลาด"}`)
+        } finally {
+            setIsSubmitting(false)
         }
     }
 
     // Mark as Paid AND create Receipt automatically
     const handleMarkPaid = async () => {
+        if (isSubmitting) return
+        setIsSubmitting(true)
         try {
             // If it's an Invoice, also create a Receipt
             if (document.type === 'Invoice') {
@@ -130,6 +138,24 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
         } catch (error: any) {
             console.error("Failed to mark paid:", error)
             toast.error(`บันทึกไม่สำเร็จ: ${error?.message || "เกิดข้อผิดพลาด"}`)
+        } finally {
+            setIsSubmitting(false)
+        }
+    }
+
+    const handleDeleteConfirm = async () => {
+        if (!document || isDeleting) return
+        setIsDeleting(true)
+        try {
+            await deleteIncome(document.id)
+            toast.success(`ลบเอกสาร ${document.documentNumber} เรียบร้อยแล้ว`)
+            setShowDeleteConfirm(false)
+            onClose()
+        } catch (error: any) {
+            console.error("Failed to delete document:", error)
+            toast.error(`ลบเอกสารไม่สำเร็จ: ${error?.message || "เกิดข้อผิดพลาด"}`)
+        } finally {
+            setIsDeleting(false)
         }
     }
 
@@ -297,9 +323,10 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
                                 ) : (
                                     <button
                                         onClick={() => handleCreateNext('Invoice')}
-                                        className="flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition-colors font-medium text-sm shadow-lg shadow-blue-900/20"
+                                        disabled={isSubmitting}
+                                        className="flex items-center justify-center gap-2 py-3 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition-colors font-medium text-sm shadow-lg shadow-blue-900/20 disabled:opacity-50"
                                     >
-                                        <FilePlus className="w-4 h-4" /> Create Invoice
+                                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus className="w-4 h-4" />} Create Invoice
                                     </button>
                                 )
                             )}
@@ -307,18 +334,20 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
                             {canConvertToReceipt && (
                                 <button
                                     onClick={() => handleCreateNext('Receipt')}
-                                    className="flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition-colors font-medium text-sm shadow-lg shadow-indigo-900/20"
+                                    disabled={isSubmitting}
+                                    className="flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition-colors font-medium text-sm shadow-lg shadow-indigo-900/20 disabled:opacity-50"
                                 >
-                                    <FilePlus className="w-4 h-4" /> Issue Receipt
+                                    {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus className="w-4 h-4" />} Issue Receipt
                                 </button>
                             )}
 
                             {canMarkPaid && (
                                 <button
                                     onClick={handleMarkPaid}
-                                    className="flex items-center justify-center gap-2 py-3 rounded-xl bg-green-600 text-white hover:bg-green-700 transition-colors font-medium text-sm shadow-lg shadow-green-900/20"
+                                    disabled={isSubmitting}
+                                    className="flex items-center justify-center gap-2 py-3 rounded-xl bg-green-600 text-white hover:bg-green-700 transition-colors font-medium text-sm shadow-lg shadow-green-900/20 disabled:opacity-50"
                                 >
-                                    <CheckCircle className="w-4 h-4" /> Mark as Paid
+                                    {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />} Mark as Paid
                                 </button>
                             )}
                         </div>
@@ -355,20 +384,17 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
 
                         <div className="flex gap-3 pt-2">
                             <button
-                                onClick={() => {
-                                    if (document) {
-                                        deleteIncome(document.id)
-                                        setShowDeleteConfirm(false)
-                                        onClose()
-                                    }
-                                }}
-                                className="flex-1 py-3 bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-colors"
+                                onClick={handleDeleteConfirm}
+                                disabled={isDeleting}
+                                className="flex-1 py-3 bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                             >
-                                Delete
+                                {isDeleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                                {isDeleting ? "Deleting..." : "Delete"}
                             </button>
                             <button
                                 onClick={() => setShowDeleteConfirm(false)}
-                                className="flex-1 py-3 border border-white/10 rounded-xl font-medium hover:bg-muted transition-colors"
+                                disabled={isDeleting}
+                                className="flex-1 py-3 border border-white/10 rounded-xl font-medium hover:bg-muted transition-colors disabled:opacity-50"
                             >
                                 Cancel
                             </button>

@@ -1,9 +1,11 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useEffect } from "react"
 import { Project, SubProject, useProjects } from "@/context/project-context"
 import { useOrganization } from "@/context/organization-context"
 import { cn } from "@/lib/utils"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import {
     detectDuplicateSubProjects,
     loadSubProjectPresets,
@@ -48,8 +50,17 @@ export function SubProjectManagerModal({ isOpen, onClose, project }: SubProjectM
     const [presetGroups, setPresetGroups] = useState<SubProjectPresetGroup[]>(DEFAULT_PRESET_GROUPS)
     const [selectedPresetId, setSelectedPresetId] = useState<string>("standard-construction")
 
-    // Load presets on mount
-    useMemo(() => {
+    // Confirm modal state
+    const [pendingMerge, setPendingMerge] = useState<{
+        sourceId: string
+        targetId: string
+        sourceName: string
+        targetName: string
+    } | null>(null)
+    const [showPresetConfirm, setShowPresetConfirm] = useState(false)
+
+    // Load presets when modal opens
+    useEffect(() => {
         if (isOpen) {
             loadSubProjectPresets(currentOrg?.id).then(groups => {
                 setPresetGroups(groups)
@@ -68,16 +79,20 @@ export function SubProjectManagerModal({ isOpen, onClose, project }: SubProjectM
     // Project expenses
     const projectExpenses = expenses.filter(e => e.projectId === project.id && !e.isDeleted)
 
-    // Execute Merge: Move all expenses and tasks from sourceId to targetId, then delete source
-    const executeMerge = async (sourceId: string, targetId: string, sourceName: string, targetName: string) => {
+    // Request Merge confirmation
+    const executeMerge = (sourceId: string, targetId: string, sourceName: string, targetName: string) => {
         if (sourceId === targetId) {
-            alert("ไม่สามารถรวมโปรเจคย่อยเข้ากับตัวเองได้")
+            toast.error("ไม่สามารถรวมโปรเจคย่อยเข้ากับตัวเองได้")
             return
         }
+        setPendingMerge({ sourceId, targetId, sourceName, targetName })
+    }
 
-        const confirmMsg = `ยืนยันการรวม "${sourceName}" เข้าสู่ "${targetName}" หรือไม่?\n\n- รายการค่าใช้จ่ายและงานทั้งหมดของ "${sourceName}" จะถูกย้ายมาที่ "${targetName}"\n- ยอดเงินทั้งหมดจะยังคงอยู่ครบถ้วน\n- โปรเจคย่อย "${sourceName}" จะถูกลบออกเพื่อไม่ให้ซ้ำซ้อน`
-
-        if (!confirm(confirmMsg)) return
+    // Perform Merge after confirmation: Move all expenses from sourceId to targetId, then delete source
+    const confirmMerge = async () => {
+        if (!pendingMerge) return
+        const { sourceId, targetId, sourceName, targetName } = pendingMerge
+        setPendingMerge(null)
 
         setIsProcessing(true)
         try {
@@ -93,20 +108,22 @@ export function SubProjectManagerModal({ isOpen, onClose, project }: SubProjectM
             const updatedSubProjects = (project.subProjects || []).filter(sp => sp.id !== sourceId)
             await updateProject(project.id, { subProjects: updatedSubProjects })
 
-            setSuccessMessage(`รวมโปรเจคย่อย "${sourceName}" เข้ากับ "${targetName}" สำเร็จ! ย้ายค่าใช้จ่าย ${affectedExpenses.length} รายการ`)
+            const msg = `รวมโปรเจคย่อย "${sourceName}" เข้ากับ "${targetName}" สำเร็จ! ย้ายค่าใช้จ่าย ${affectedExpenses.length} รายการ`
+            setSuccessMessage(msg)
+            toast.success(msg)
             setTimeout(() => setSuccessMessage(null), 5000)
             setSourceSpId("")
             setTargetSpId("")
         } catch (err) {
             console.error("Merge error", err)
-            alert("เกิดข้อผิดพลาดในการรวมโปรเจคย่อย")
+            toast.error("เกิดข้อผิดพลาดในการรวมโปรเจคย่อย")
         } finally {
             setIsProcessing(false)
         }
     }
 
-    // Apply Missing Preset Items to Project
-    const handleApplyPreset = async () => {
+    // Request Apply Missing Preset Items confirmation
+    const handleApplyPreset = () => {
         const activePreset = presetGroups.find(g => g.id === selectedPresetId)
         if (!activePreset) return
 
@@ -114,32 +131,43 @@ export function SubProjectManagerModal({ isOpen, onClose, project }: SubProjectM
         const missingItems = activePreset.items.filter(item => !existingNames.has(item.name.trim().toLowerCase()))
 
         if (missingItems.length === 0) {
-            alert("โปรเจคนี้มีหมวดงานจากพรีเซ็ตครบถ้วนแล้ว")
+            toast.info("โปรเจคนี้มีหมวดงานจากพรีเซ็ตครบถ้วนแล้ว")
             return
         }
+        setShowPresetConfirm(true)
+    }
 
-        if (confirm(`ต้องการเพิ่มหมวดงานที่ยังไม่มี ${missingItems.length} รายการ จากพรีเซ็ตเข้าสู่ "${project.name}" หรือไม่?\n(ข้อมูลเดิมที่มีอยู่จะไม่ถูกลบหรือเปลี่ยนแปลง)`)) {
-            setIsProcessing(true)
-            try {
-                const newSubProjects: SubProject[] = [
-                    ...(project.subProjects || []),
-                    ...missingItems.map(item => ({
-                        id: Math.random().toString(36).substr(2, 9),
-                        name: item.name,
-                        description: item.description || "Added from preset",
-                        status: "Planning" as const
-                    }))
-                ]
+    const confirmApplyPreset = async () => {
+        setShowPresetConfirm(false)
+        const activePreset = presetGroups.find(g => g.id === selectedPresetId)
+        if (!activePreset) return
 
-                await updateProject(project.id, { subProjects: newSubProjects })
-                setSuccessMessage(`เพิ่ม ${missingItems.length} โปรเจคย่อยจากพรีเซ็ตเข้าสู่โครงการเรียบร้อยแล้ว!`)
-                setTimeout(() => setSuccessMessage(null), 5000)
-            } catch (err) {
-                console.error("Apply preset error", err)
-                alert("เกิดข้อผิดพลาดในการนำเข้าพรีเซ็ต")
-            } finally {
-                setIsProcessing(false)
-            }
+        const existingNames = new Set((project.subProjects || []).map(sp => sp.name.trim().toLowerCase()))
+        const missingItems = activePreset.items.filter(item => !existingNames.has(item.name.trim().toLowerCase()))
+        if (missingItems.length === 0) return
+
+        setIsProcessing(true)
+        try {
+            const newSubProjects: SubProject[] = [
+                ...(project.subProjects || []),
+                ...missingItems.map(item => ({
+                    id: Math.random().toString(36).substr(2, 9),
+                    name: item.name,
+                    description: item.description || "Added from preset",
+                    status: "Planning" as const
+                }))
+            ]
+
+            await updateProject(project.id, { subProjects: newSubProjects })
+            const msg = `เพิ่ม ${missingItems.length} โปรเจคย่อยจากพรีเซ็ตเข้าสู่โครงการเรียบร้อยแล้ว!`
+            setSuccessMessage(msg)
+            toast.success(msg)
+            setTimeout(() => setSuccessMessage(null), 5000)
+        } catch (err) {
+            console.error("Apply preset error", err)
+            toast.error("เกิดข้อผิดพลาดในการนำเข้าพรีเซ็ต")
+        } finally {
+            setIsProcessing(false)
         }
     }
 
@@ -149,6 +177,27 @@ export function SubProjectManagerModal({ isOpen, onClose, project }: SubProjectM
     const missingPresetItems = activePreset?.items.filter(item => !existingNames.has(item.name.trim().toLowerCase())) || []
 
     return (
+        <>
+            <ConfirmDialog
+                isOpen={!!pendingMerge}
+                onClose={() => setPendingMerge(null)}
+                onConfirm={confirmMerge}
+                title="ยืนยันการรวมโปรเจคย่อย"
+                message={pendingMerge ? `ยืนยันการรวม "${pendingMerge.sourceName}" เข้าสู่ "${pendingMerge.targetName}" หรือไม่? รายการค่าใช้จ่ายทั้งหมดจะถูกย้ายไปที่ "${pendingMerge.targetName}" และ "${pendingMerge.sourceName}" จะถูกลบออก` : ""}
+                confirmText="ยืนยันการรวม"
+                cancelText="ยกเลิก"
+                variant="warning"
+            />
+            <ConfirmDialog
+                isOpen={showPresetConfirm}
+                onClose={() => setShowPresetConfirm(false)}
+                onConfirm={confirmApplyPreset}
+                title="นำเข้าหมวดงานจากพรีเซ็ต"
+                message={`ต้องการเพิ่มหมวดงานที่ยังไม่มี ${missingPresetItems.length} รายการ จากพรีเซ็ตเข้าสู่ "${project.name}" หรือไม่? (ข้อมูลเดิมที่มีอยู่จะไม่ถูกลบหรือเปลี่ยนแปลง)`}
+                confirmText="นำเข้าหมวดงาน"
+                cancelText="ยกเลิก"
+                variant="info"
+            />
         <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 font-sans">
             <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
@@ -459,5 +508,6 @@ export function SubProjectManagerModal({ isOpen, onClose, project }: SubProjectM
                 </div>
             </div>
         </div>
+        </>
     )
 }

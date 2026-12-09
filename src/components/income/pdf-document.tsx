@@ -708,7 +708,6 @@ export async function generatePDF(props: GeneratePDFProps): Promise<void> {
 
     } catch (error) {
         console.error('generatePDF: Critical error', error)
-        alert(`PDF generation failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
         throw error
     }
 }

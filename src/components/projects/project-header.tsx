@@ -30,6 +30,7 @@ export function ProjectHeader({ project, totalExpenses }: ProjectHeaderProps) {
     const [showMenu, setShowMenu] = useState(false)
     const [showStatusPicker, setShowStatusPicker] = useState(false)
     const [showArchiveConfirm, setShowArchiveConfirm] = useState(false)
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
     const [showCoverModal, setShowCoverModal] = useState(false)
     const { t, locale } = useTranslation() // Hook
 
@@ -55,18 +56,28 @@ export function ProjectHeader({ project, totalExpenses }: ProjectHeaderProps) {
         return await uploadImage(file, `organizations/${currentOrg.id}/projects/covers`)
     }
 
-    const handleDelete = () => {
-        if (confirm(t.projects.detail.header.confirm_delete)) {
-            deleteProject(project.id)
+    const handleDeleteConfirm = async () => {
+        try {
+            await deleteProject(project.id)
+            toast.success(`ลบโครงการ "${project.name}" เรียบร้อยแล้ว`)
             router.push("/projects")
+        } catch (error) {
+            console.error("Failed to delete project:", error)
+            toast.error("ลบโครงการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         }
     }
 
     const statuses: ProjectStatus[] = ["Planning", "In Progress", "On Hold", "Completed"]
 
-    const handleStatusChange = (status: ProjectStatus) => {
-        updateProject(project.id, { status })
+    const handleStatusChange = async (status: ProjectStatus) => {
         setShowStatusPicker(false)
+        try {
+            await updateProject(project.id, { status })
+            toast.success(`เปลี่ยนสถานะโครงการเป็น ${status} แล้ว`)
+        } catch (error) {
+            console.error("Failed to update project status:", error)
+            toast.error("เปลี่ยนสถานะโครงการไม่สำเร็จ")
+        }
     }
 
     // Calculate progress based on Expenses / Budget if both exist
@@ -119,6 +130,16 @@ export function ProjectHeader({ project, totalExpenses }: ProjectHeaderProps) {
                 confirmText="Archive"
                 cancelText="ยกเลิก"
                 variant="warning"
+            />
+            <ConfirmDialog
+                isOpen={showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(false)}
+                onConfirm={handleDeleteConfirm}
+                title={t.projects.detail.header.delete_project}
+                message={t.projects.detail.header.confirm_delete}
+                confirmText={t.projects.detail.header.delete_project}
+                cancelText="ยกเลิก"
+                variant="danger"
             />
             <div className="relative group">
                 {/* Cover Image */}
@@ -179,7 +200,10 @@ export function ProjectHeader({ project, totalExpenses }: ProjectHeaderProps) {
                                             </button>
                                         )}
                                         <button
-                                            onClick={handleDelete}
+                                            onClick={() => {
+                                                setShowMenu(false)
+                                                setShowDeleteConfirm(true)
+                                            }}
                                             className="w-full flex items-center gap-3 px-5 py-4 hover:bg-red-500/10 text-red-500 transition-colors text-sm font-semibold text-left border-t border-white/5"
                                         >
                                             <Trash2 className="w-4.5 h-4.5" />

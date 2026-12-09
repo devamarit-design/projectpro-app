@@ -10,6 +10,7 @@ import { getFunctions, httpsCallable } from "firebase/functions"
 import { flattenDocumentItems, paginateItems } from "@/lib/pagination-utils"
 import { authenticatedFetch } from "@/lib/authenticated-fetch"
 import { getCompanyAddress, DEFAULT_COMPANY_NAME, thDateLong } from "@/lib/contract-utils"
+import { toast } from "sonner"
 
 interface DocumentPreviewProps {
     document: IncomeDocument
@@ -368,7 +369,9 @@ export function DocumentPreview({ document, onClose, onEdit, onUpdate }: Documen
 
         } catch (error) {
             console.error('PDF Export Error:', error)
-            alert(`PDF Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}\n\nTip: ใช้ปุ่ม Print (สีเขียว) เพื่อ Save เป็น PDF ที่เหมือน Preview 100%`)
+            toast.error(`ส่งออก PDF ไม่สำเร็จ: ${error instanceof Error ? error.message : 'Unknown error'}`, {
+                description: "แนะนำ: ใช้ปุ่ม Print (สีเขียว) เพื่อ Save เป็น PDF ที่เหมือน Preview 100%"
+            })
         } finally {
             setIsExporting(false)
         }
@@ -427,7 +430,7 @@ export function DocumentPreview({ document, onClose, onEdit, onUpdate }: Documen
 
         } catch (error) {
             console.error('Image Export Error:', error)
-            alert(`Image Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+            toast.error(`ส่งออกรูปภาพไม่สำเร็จ: ${error instanceof Error ? error.message : 'Unknown error'}`)
         } finally {
             setIsExporting(false)
         }
@@ -507,14 +510,16 @@ export function DocumentPreview({ document, onClose, onEdit, onUpdate }: Documen
 
             const result = response.data as any
             if (result.success) {
-                alert(`✅ บันทึกเอกสารลง Google Drive สำเร็จ!`)
+                toast.success("บันทึกเอกสารลง Google Drive สำเร็จ!")
             } else {
                 throw new Error(result.reason || 'Failed to sync to Drive')
             }
 
         } catch (error) {
             console.error('Drive Upload Error:', error)
-            alert(`❌ บันทึกลง Drive ไม่สำเร็จ: ${error instanceof Error ? error.message : 'Unknown error'}\n\nโปรดตรวจสอบการตั้งค่า Folder ID ในเมนู Settings > Google Drive`)
+            toast.error(`บันทึกลง Google Drive ไม่สำเร็จ: ${error instanceof Error ? error.message : 'Unknown error'}`, {
+                description: "โปรดตรวจสอบการตั้งค่า Folder ID ในเมนู Settings > Google Drive"
+            })
         } finally {
             setIsExporting(false)
         }
@@ -619,7 +624,7 @@ export function DocumentPreview({ document, onClose, onEdit, onUpdate }: Documen
 
         } catch (error) {
             console.error('ZIP Export Error:', error)
-            alert(`ZIP Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
+            toast.error(`ส่งออกไฟล์ ZIP ไม่สำเร็จ: ${error instanceof Error ? error.message : 'Unknown error'}`)
         } finally {
             // Restore scroll position
             if (container) container.scrollTop = originalScroll

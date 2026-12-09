@@ -16,6 +16,7 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
     const { addExpense } = useProjects()
     const { currentOrg } = useOrganization()
     const [scanning, setScanning] = useState(false)
+    const [isSaving, setIsSaving] = useState(false)
     const [completed, setCompleted] = useState(false)
 
     // File & Preview
@@ -171,10 +172,8 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
                 toast.error("เครดิต Gemini API หมดลง (402 Payment Required)", {
                     description: "กรุณาเติมเงิน/เครดิต หรือตรวจสอบการตั้งค่าที่ Google AI Studio (ai.studio/projects)"
                 })
-                alert("เครดิต Gemini API ใน Google AI Studio หมดลง (402 Payment Required)\n\nกรุณาเข้าไปเติมเงิน/เครดิต หรือผูก Billing ที่ https://ai.studio/projects")
             } else {
                 toast.error(errorMsg)
-                alert(`Scan failed: ${errorMsg}`)
             }
         } finally {
             if (!autoSave) {
@@ -235,8 +234,8 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
         }
     }
 
-    const handleSave = () => {
-        if (!extractedData) return
+    const handleSave = async () => {
+        if (!extractedData || isSaving) return
 
         const safeDate = extractedData.date || new Date().toISOString().split("T")[0]
 
@@ -247,12 +246,17 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
                 date: safeDate,
                 receiptImage: previewUrl || undefined
             })
-        } else {
-            // Fallback if used standalone (e.g. from Fab)
-            addExpense({
+            onClose()
+            return
+        }
+
+        // Fallback if used standalone (e.g. from Fab)
+        setIsSaving(true)
+        try {
+            await addExpense({
                 title: `Bill from ${extractedData.merchant}`,
-                amount: `฿${extractedData.total.toLocaleString()}`,
-                totalValue: extractedData.total,
+                amount: `฿${(extractedData.total || 0).toLocaleString()}`,
+                totalValue: extractedData.total || 0,
                 date: safeDate,
                 category: extractedData.items[0]?.category || "Other",
                 payee: extractedData.merchant,
@@ -260,8 +264,14 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
                 items: extractedData.items,
                 receiptImage: previewUrl || undefined
             })
+            toast.success("บันทึกรายจ่ายสำเร็จ")
+            onClose()
+        } catch (error) {
+            console.error("Failed to save scanned expense:", error)
+            toast.error("บันทึกรายจ่ายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+        } finally {
+            setIsSaving(false)
         }
-        onClose()
     }
 
     return (
@@ -368,8 +378,8 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
                                         <label className="text-xs text-muted-foreground uppercase font-bold">Total</label>
                                         <input
                                             type="number"
-                                            value={extractedData.total}
-                                            onChange={(e) => setExtractedData({ ...extractedData, total: parseFloat(e.target.value) })}
+                                            value={Number.isNaN(extractedData.total) ? "" : extractedData.total}
+                                            onChange={(e) => setExtractedData({ ...extractedData, total: parseFloat(e.target.value) || 0 })}
                                             className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-sm font-medium focus:ring-1 focus:ring-primary text-right"
                                         />
                                     </div>
@@ -394,9 +404,11 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
 
                             <button
                                 onClick={handleSave}
-                                className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-bold shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity"
+                                disabled={isSaving}
+                                className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-bold shadow-lg shadow-primary/20 hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-2"
                             >
-                                {onScanComplete ? "Use Extracted Data" : "Save Expense"}
+                                {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+                                {onScanComplete ? "Use Extracted Data" : (isSaving ? "Saving..." : "Save Expense")}
                             </button>
 
                             <button
