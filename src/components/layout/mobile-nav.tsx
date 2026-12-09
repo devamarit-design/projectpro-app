@@ -385,7 +385,7 @@ export function MobileNav() {
             {/* Bottom Nav - 5 Items: Home, Project, Add, Finance, More */}
             <nav
                 className={cn(
-                    "fixed bottom-4 left-4 right-4 z-40 bg-background/60 backdrop-blur-xl border border-white/10 rounded-[2rem] shadow-2xl md:hidden block pb-2 pt-2 transition-all duration-300",
+                    "fixed bottom-4 left-4 right-4 z-40 bg-background/60 backdrop-blur-xl border border-border/60 dark:border-white/10 rounded-[2rem] shadow-2xl md:hidden block pb-2 pt-2 transition-all duration-300",
                     (scrollDirection === "down" || isModalOpen) ? "translate-y-28 opacity-0 pointer-events-none" : "translate-y-0 opacity-100"
                 )}
             >

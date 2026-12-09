@@ -241,7 +241,7 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
                                 </div>
                             </div>
 
-                            <div className="h-px bg-white/10" />
+                            <div className="h-px bg-border dark:bg-white/10" />
 
                             {/* Items */}
                             <div className="space-y-4">
@@ -251,7 +251,7 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
 
                                 <div className="space-y-4">
                                     {document.mode === "Simple" && document.items?.map((item, i) => (
-                                        <div key={`${item.id}-${i}`} className="flex justify-between items-start text-sm border-b border-white/5 pb-4 last:border-0">
+                                        <div key={`${item.id}-${i}`} className="flex justify-between items-start text-sm border-b border-border dark:border-white/5 pb-4 last:border-0">
                                             <div className="space-y-1">
                                                 <div className="font-medium">{item.description}</div>
                                                 <div className="text-xs text-muted-foreground">
@@ -267,7 +267,7 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
                                             <div className="font-medium text-primary text-sm bg-primary/10 px-3 py-1 rounded-lg inline-block">
                                                 {section.name}
                                             </div>
-                                            <div className="pl-4 space-y-3 border-l-2 border-white/10">
+                                            <div className="pl-4 space-y-3 border-l-2 border-border dark:border-white/10">
                                                 {section.items.map((item, i) => (
                                                     <div key={`${item.id}-${i}`} className="flex justify-between items-start text-sm">
                                                         <div className="space-y-0.5">
@@ -295,7 +295,7 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
                                     <span>Tax (7%)</span>
                                     <span>฿{document.tax?.toLocaleString()}</span>
                                 </div>
-                                <div className="flex justify-between font-bold text-lg pt-2 border-t border-white/10">
+                                <div className="flex justify-between font-bold text-lg pt-2 border-t border-border dark:border-white/10">
                                     <span>Grand Total</span>
                                     <span>฿{document.grandTotal.toLocaleString()}</span>
                                 </div>
@@ -303,10 +303,10 @@ export function IncomeDetailSheet({ documentId, onClose }: IncomeDetailSheetProp
                         </div>
 
                         {/* Actions */}
-                        <div className="p-4 border-t border-white/10 bg-muted/10 grid grid-cols-2 gap-3">
+                        <div className="p-4 border-t border-border dark:border-white/10 bg-muted/10 grid grid-cols-2 gap-3">
                             <button
                                 onClick={() => setShowPreview(true)}
-                                className="flex items-center justify-center gap-2 py-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors font-medium text-sm"
+                                className="flex items-center justify-center gap-2 py-3 rounded-xl bg-muted hover:bg-muted/80 dark:bg-white/5 dark:hover:bg-white/10 transition-colors font-medium text-sm"
                             >
                                 <Printer className="w-4 h-4" /> Print / Preview
                             </button>

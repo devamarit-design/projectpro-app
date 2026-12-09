@@ -102,43 +102,30 @@
 
 .fc .fc-button-primary {
     background-color: var(--primary);
-
-    /* Main Calendar Container */
-    .fc {
-        --fc-border-color: rgba(0, 0, 0, 0.08);
-        --fc-today-bg-color: rgba(59, 130, 246, 0.05);
-        background: rgba(255, 255, 255, 0.4);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-radius: 20px;
-        /* Make calendar rounded */
-        overflow: hidden;
-        /* Ensure content stays inside rounded corners */
-    }
-
-    /* Ensure the view container respects the border radius */
-    .fc-view-harness {
-        border-radius: 16px;
-        overflow: hidden;
-        background-color: white;
-    }
-
-    /* View specific rounded adjustments */
-    .fc-timegrid-slots table,
-    .fc-daygrid-body table,
-    .fc-scrollgrid {
-        border-radius: 16px !important;
-    }
-
-    .fc-theme-standard .fc-scrollgrid {
-        border: 1px solid var(--fc-border-color);
-    }
-
     border-color: var(--primary);
+    color: var(--primary-foreground);
     font-weight: 500;
     text-transform: capitalize;
     padding: 0.5rem 1rem;
     transition: all 0.2s;
+}
+
+/* Ensure the view container respects the border radius and theme background */
+.fc .fc-view-harness {
+    border-radius: 16px;
+    overflow: hidden;
+    background-color: var(--card);
+}
+
+/* View specific rounded adjustments */
+.fc .fc-timegrid-slots table,
+.fc .fc-daygrid-body table,
+.fc .fc-scrollgrid {
+    border-radius: 16px !important;
+}
+
+.fc .fc-theme-standard .fc-scrollgrid {
+    border: 1px solid var(--fc-border-color);
 }
 
 .fc .fc-button-primary:hover {
@@ -313,16 +300,19 @@
     vertical-align: middle;
 }
 
-/* Add colored stripe to left of list item based on event color */
+/* Colored stripe on left of list item (unified single stripe) */
+.fc-list-event::after {
+    display: none;
+}
+
 .fc-list-event::before {
     content: '';
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
-    width: 3px;
-    background-color: var(--primary);
-    /* Fallback, overridden by JS color */
+    width: 4px;
+    background-color: var(--event-color, var(--primary));
     border-radius: 4px 0 0 4px;
 }
 

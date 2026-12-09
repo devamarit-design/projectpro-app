@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
 
 const Sheet = ({
@@ -12,11 +13,19 @@ const Sheet = ({
     onOpenChange?: (open: boolean) => void
     children: React.ReactNode
 }) => {
-    if (!open) return null
-    return (
+    const [mounted, setMounted] = React.useState(false)
+
+    React.useEffect(() => {
+        setMounted(true)
+    }, [])
+
+    if (!open || !mounted || typeof document === "undefined") return null
+
+    return createPortal(
         <div className="fixed inset-0 z-[100] flex justify-end bg-black/50 backdrop-blur-sm animate-in fade-in" onClick={() => onOpenChange?.(false)}>
             {children}
-        </div>
+        </div>,
+        document.body
     )
 }
 

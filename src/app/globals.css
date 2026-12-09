@@ -197,7 +197,7 @@
   }
 
   .glass-dark {
-    @apply bg-background/80 backdrop-blur-xl border-t border-white/10 dark:bg-black/70;
+    @apply bg-background/80 backdrop-blur-xl border-t border-border dark:border-white/10 dark:bg-black/70;
   }
 
   .hide-scrollbar::-webkit-scrollbar {
@@ -260,9 +260,9 @@
 }
 
 /* Global Neon Glow for Titles (Dark Mode) */
-.dark html[data-theme-gradient="true"] h1:not([class*="bg-gradient"] *):not(.bg-white *),
-.dark html[data-theme-gradient="true"] h2:not(.text-muted-foreground):not([class*="bg-gradient"] *):not(.bg-white *),
-.dark html[data-theme-gradient="true"] .neon-glow-title {
+html.dark[data-theme-gradient="true"] h1:not([class*="bg-gradient"] *):not(.bg-white *),
+html.dark[data-theme-gradient="true"] h2:not(.text-muted-foreground):not([class*="bg-gradient"] *):not(.bg-white *),
+html.dark[data-theme-gradient="true"] .neon-glow-title {
   text-transform: uppercase !important;
   letter-spacing: 0.05em !important;
 
@@ -275,7 +275,7 @@
 
   /* Subtle Colored Neon Aura */
   filter:
-    drop-shadow(0 0 3px hsl(var(--primary)/0.6)) drop-shadow(0 0 10px hsl(var(--primary)/0.4)) drop-shadow(0 0 20px hsl(var(--primary)/0.2)) !important;
+    drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 60%, transparent)) drop-shadow(0 0 10px color-mix(in srgb, var(--primary) 40%, transparent)) drop-shadow(0 0 20px color-mix(in srgb, var(--primary) 20%, transparent)) !important;
 
   transition: all 0.3s ease;
   display: inline-block;
@@ -313,13 +313,13 @@ html[data-theme-gradient="true"] .neon-glow-title [class*="icon"] {
 }
 
 /* Borderless Neon Cards & Containers (Dark Mode Only) */
-.dark html[data-theme-gradient="true"] .bg-card,
-.dark html[data-theme-gradient="true"] .glass-card {
+html.dark[data-theme-gradient="true"] .bg-card,
+html.dark[data-theme-gradient="true"] .glass-card {
   border: none !important;
   /* Remove all borders in dark mode for soft ambient neon glow */
   box-shadow:
-    0 0 15px hsl(var(--primary)/0.15),
-    0 0 30px hsl(var(--primary)/0.05),
+    0 0 15px color-mix(in srgb, var(--primary) 15%, transparent),
+    0 0 30px color-mix(in srgb, var(--primary) 5%, transparent),
     inset 0 0 20px rgba(255, 255, 255, 0.03) !important;
 }
 
@@ -341,8 +341,8 @@ html[data-theme-gradient="true"] .neon-glow-btn {
 
   /* Refined ambient glow with subtle top specular glass sheen */
   box-shadow:
-    0 2px 8px -1px hsl(var(--primary)/0.4),
-    0 0 16px hsl(var(--primary)/0.25),
+    0 2px 8px -1px color-mix(in srgb, var(--primary) 40%, transparent),
+    0 0 16px color-mix(in srgb, var(--primary) 25%, transparent),
     inset 0 1px 1px 0 rgba(255, 255, 255, 0.35) !important;
 
   text-shadow: 0 0 8px rgba(255, 255, 255, 0.3) !important;
@@ -354,7 +354,7 @@ html[data-theme-gradient="true"] .neon-glow-btn:hover {
   background-position: 100% 0 !important;
   /* Modern illumination glow without scaling or jumping off edges */
   box-shadow:
-    0 0 22px hsl(var(--primary)/0.65),
+    0 0 22px color-mix(in srgb, var(--primary) 65%, transparent),
     0 4px 18px rgba(0, 0, 0, 0.25),
     inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.5) !important;
   transform: none !important;
@@ -366,7 +366,7 @@ html[data-theme-gradient="true"] .neon-glow-btn:active {
   transform: scale(0.97) !important;
   filter: brightness(0.95);
   box-shadow:
-    0 0 10px hsl(var(--primary)/0.5),
+    0 0 10px color-mix(in srgb, var(--primary) 50%, transparent),
     inset 0 2px 4px rgba(0, 0, 0, 0.2) !important;
 }
 
@@ -400,7 +400,7 @@ html[data-theme-gradient="true"] .neon-glow-btn:active {
 
 :root[data-theme-gradient] .ring-primary {
   /* No direct gradient support for ring, fallback to a tint */
-  --tw-ring-color: hsl(var(--primary) / 0.5);
+  --tw-ring-color: color-mix(in srgb, var(--primary) 50%, transparent);
 }
 
 /* Rainbow animation specific */
@@ -575,31 +575,31 @@ body.reduce-transparency nav {
 
 /* Fallback backgrounds when transparency is off */
 body.reduce-transparency .glass {
-  background-color: hsl(var(--background)) !important;
-  border: 1px solid hsl(var(--border)) !important;
+  background-color: var(--background) !important;
+  border: 1px solid var(--border) !important;
 }
 
 body.reduce-transparency .glass-card {
-  background-color: hsl(var(--card)) !important;
-  border: 1px solid hsl(var(--border)) !important;
+  background-color: var(--card) !important;
+  border: 1px solid var(--border) !important;
 }
 
 /* Mobile Nav specific fix to ensure it's solid */
 body.reduce-transparency nav.fixed {
-  background-color: hsl(var(--background)) !important;
-  border: 1px solid hsl(var(--border)) !important;
+  background-color: var(--background) !important;
+  border: 1px solid var(--border) !important;
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
 }
 
 /* Full screen overlays (menus) */
 body.reduce-transparency .fixed.inset-0 {
-  background-color: hsl(var(--background) / 0.98) !important;
+  background-color: color-mix(in srgb, var(--background) 98%, transparent) !important;
 }
 
 /* Dialog/Sheet Overlays */
 body.reduce-transparency [class*="bg-black/80"],
 body.reduce-transparency [class*="bg-background/80"] {
-  background-color: hsl(var(--background)) !important;
+  background-color: var(--background) !important;
 }
 
 /* Universal Modern Interactive Feedback (Zero Layout Shift / Edge Clipping) */
@@ -686,43 +686,34 @@ body.dark select optgroup {
   color: #f4f4f5 !important;            /* zinc-100 */
 }
 
-/* Contextual dark selects (dark backgrounds or white text) */
-select[class*="bg-zinc-"],
+/* Contextual dark selects (only truly dark backgrounds or white text) */
+select[class*="bg-zinc-9"],
+select[class*="bg-zinc-8"],
 select[class*="bg-black"],
 select[class*="text-white"],
-select[class*="text-zinc-"],
-select[class*="text-amber-"],
-select[class*="bg-muted"],
 [class*="bg-zinc-9"] select,
 [class*="bg-zinc-8"] select,
 [class*="bg-black"] select,
-[class*="bg-neutral-9"] select,
-[class*="bg-muted"] select {
+[class*="bg-neutral-9"] select {
   color-scheme: dark !important;
 }
 
-select[class*="bg-zinc-"] option,
+select[class*="bg-zinc-9"] option,
+select[class*="bg-zinc-8"] option,
 select[class*="bg-black"] option,
 select[class*="text-white"] option,
-select[class*="text-zinc-"] option,
-select[class*="text-amber-"] option,
-select[class*="bg-muted"] option,
 [class*="bg-zinc-9"] select option,
 [class*="bg-zinc-8"] select option,
 [class*="bg-black"] select option,
 [class*="bg-neutral-9"] select option,
-[class*="bg-muted"] select option,
-select[class*="bg-zinc-"] optgroup,
+select[class*="bg-zinc-9"] optgroup,
+select[class*="bg-zinc-8"] optgroup,
 select[class*="bg-black"] optgroup,
 select[class*="text-white"] optgroup,
-select[class*="text-zinc-"] optgroup,
-select[class*="text-amber-"] optgroup,
-select[class*="bg-muted"] optgroup,
 [class*="bg-zinc-9"] select optgroup,
 [class*="bg-zinc-8"] select optgroup,
 [class*="bg-black"] select optgroup,
-[class*="bg-neutral-9"] select optgroup,
-[class*="bg-muted"] select optgroup {
+[class*="bg-neutral-9"] select optgroup {
   background-color: #18181b !important;
   color: #f4f4f5 !important;
 }

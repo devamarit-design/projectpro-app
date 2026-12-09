@@ -121,38 +121,38 @@ export function AddWorkDialog({ isOpen, onOpenChange, projectId, initialData }: 
         <Dialog open={isOpen} onOpenChange={onOpenChange} confirmBeforeClose>
             {/* Removed overflow-hidden to fix clipping on hover effects */}
             <DialogContent className={cn(
-                "sm:max-w-[600px] bg-[#020617] text-white rounded-[32px] p-0 shadow-2xl overflow-visible border-2",
+                "sm:max-w-[600px] bg-card text-foreground dark:bg-[#020617] dark:text-white rounded-[32px] p-0 shadow-2xl max-h-[90vh] overflow-y-auto border-2 mx-4",
                 formData.color.replace('bg-', 'border-').replace('600', '500') + "/30"
             )}>
-                <DialogHeader className="p-8 pb-6 bg-gradient-to-b from-white/5 to-transparent rounded-t-[32px]">
-                    <DialogTitle className="flex items-center gap-4 text-2xl font-bold tracking-tight text-white">
+                <DialogHeader className="p-6 sm:p-8 pb-5 sm:pb-6 bg-gradient-to-b from-muted/50 dark:from-white/5 to-transparent rounded-t-[32px]">
+                    <DialogTitle className="flex items-center gap-4 text-2xl font-bold tracking-tight text-foreground dark:text-white">
                         <div className={cn("p-3 rounded-2xl bg-gradient-to-br shadow-inner transition-colors duration-500", formData.color.replace('bg-', 'from-').replace('600', '500') + " to-slate-900/50")}>
                             <Layers className="w-6 h-6 text-white" />
                         </div>
                         <div className="flex flex-col gap-1">
-                            <span className="text-white">{initialData ? "แก้ไขแผนงาน" : "เพิ่มแผนงานใหม่"}</span>
-                            <span className="text-xs font-normal text-white/40">
+                            <span className="text-foreground dark:text-white">{initialData ? "แก้ไขแผนงาน" : "เพิ่มแผนงานใหม่"}</span>
+                            <span className="text-xs font-normal text-muted-foreground dark:text-white/50">
                                 {initialData ? "แก้ไขรายละเอียดและสถานะงาน" : "สร้างตารางงานใหม่สำหรับโครงการ"}
                             </span>
                         </div>
                     </DialogTitle>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="p-8 pt-0 space-y-6">
+                <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-0 space-y-6">
                     {/* Project Selection */}
                     {!projectId && !initialData && (
                         <div className="space-y-3">
-                            <Label className="text-[11px] font-black uppercase text-white/30 tracking-widest pl-1">โปรเจกต์</Label>
+                            <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest pl-1">โปรเจกต์</Label>
                             <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                                <SelectTrigger className="bg-white/5 border-white/10 h-14 rounded-2xl focus:ring-primary/20 text-base text-white">
+                                <SelectTrigger className="bg-muted/40 dark:bg-white/5 border-border dark:border-white/10 h-14 rounded-2xl focus:ring-primary/20 text-base text-foreground dark:text-white">
                                     <div className="flex items-center gap-3">
-                                        <Briefcase className="w-5 h-5 text-indigo-400" />
+                                        <Briefcase className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
                                         <span className="truncate">{selectedProjectName}</span>
                                     </div>
                                 </SelectTrigger>
-                                <SelectContent className="bg-[#020617] border-white/10 text-white rounded-2xl max-h-[300px]">
+                                <SelectContent className="bg-popover dark:bg-[#020617] border-border dark:border-white/10 text-popover-foreground dark:text-white rounded-2xl max-h-[300px]">
                                     {projects.map(p => (
-                                        <SelectItem key={p.id} value={p.id} className="focus:bg-white/10 rounded-xl my-1 h-12 cursor-pointer text-white">
+                                        <SelectItem key={p.id} value={p.id} className="focus:bg-accent dark:focus:bg-white/10 rounded-xl my-1 h-12 cursor-pointer text-foreground dark:text-white">
                                             {p.name}
                                         </SelectItem>
                                     ))}
@@ -164,14 +164,14 @@ export function AddWorkDialog({ isOpen, onOpenChange, projectId, initialData }: 
                     <div className="grid grid-cols-2 gap-6">
                         {/* Title */}
                         <div className="col-span-2 space-y-3">
-                            <Label className="text-[11px] font-black uppercase text-white/30 tracking-widest pl-1">ชื่องาน</Label>
+                            <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest pl-1">ชื่องาน</Label>
                             <div className="relative group">
-                                <Type className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/20 group-focus-within:text-primary transition-colors" />
+                                <Type className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/60 group-focus-within:text-primary transition-colors" />
                                 <Input
                                     required
                                     value={formData.title}
                                     onChange={e => setFormData({ ...formData, title: e.target.value })}
-                                    className="bg-white/5 border-white/10 h-14 rounded-2xl pl-12 focus:ring-primary/20 placeholder:text-white/10 text-base"
+                                    className="bg-muted/40 dark:bg-white/5 border-border dark:border-white/10 h-14 rounded-2xl pl-12 focus:ring-primary/20 placeholder:text-muted-foreground/50 text-base"
                                     placeholder="เช่น งานวางเสาเข็ม, งานทาสี..."
                                 />
                             </div>
@@ -179,9 +179,9 @@ export function AddWorkDialog({ isOpen, onOpenChange, projectId, initialData }: 
 
                         {/* Category - Searchable & Creatable */}
                         <div className="col-span-2 sm:col-span-1 space-y-3 relative z-50">
-                            <Label className="text-[11px] font-black uppercase text-white/30 tracking-widest pl-1">หมวดหมู่</Label>
+                            <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest pl-1">หมวดหมู่</Label>
                             <div className="relative group">
-                                <Box className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-400 group-focus-within:text-emerald-300 transition-colors pointer-events-none z-10" />
+                                <Box className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-emerald-500 dark:text-emerald-400 group-focus-within:text-emerald-400 transition-colors pointer-events-none z-10" />
                                 <div className="relative">
                                     <Input
                                         required
@@ -192,24 +192,24 @@ export function AddWorkDialog({ isOpen, onOpenChange, projectId, initialData }: 
                                         }}
                                         onFocus={() => setIsCategoryOpen(true)}
                                         onBlur={() => setTimeout(() => setIsCategoryOpen(false), 200)}
-                                        className="bg-white/5 border-white/10 h-14 rounded-2xl pl-12 focus:ring-emerald-500/20 text-base"
+                                        className="bg-muted/40 dark:bg-white/5 border-border dark:border-white/10 h-14 rounded-2xl pl-12 focus:ring-emerald-500/20 text-base"
                                         placeholder="ระบุหมวดหมู่งาน..."
                                     />
                                     {isCategoryOpen && (
-                                        <div className="absolute top-full left-0 right-0 mt-2 bg-[#020617] border border-white/10 rounded-2xl shadow-xl max-h-[200px] overflow-y-auto z-[100] p-2">
+                                        <div className="absolute top-full left-0 right-0 mt-2 bg-popover dark:bg-[#020617] border border-border dark:border-white/10 rounded-2xl shadow-xl max-h-[200px] overflow-y-auto z-[100] p-2">
                                             {uniqueCategories.filter(c => c.toLowerCase().includes(formData.category.toLowerCase())).length > 0 ? (
                                                 uniqueCategories.filter(c => c.toLowerCase().includes(formData.category.toLowerCase())).map((cat) => (
                                                     <div
                                                         key={cat}
                                                         onClick={() => setFormData({ ...formData, category: cat })}
-                                                        className="px-4 py-3 hover:bg-white/10 rounded-xl cursor-pointer text-sm text-white flex items-center gap-2"
+                                                        className="px-4 py-3 hover:bg-accent dark:hover:bg-white/10 rounded-xl cursor-pointer text-sm text-foreground dark:text-white flex items-center gap-2"
                                                     >
-                                                        <Box className="w-4 h-4 text-emerald-500/50" />
+                                                        <Box className="w-4 h-4 text-emerald-500/70" />
                                                         {cat}
                                                     </div>
                                                 ))
                                             ) : (
-                                                <div className="px-4 py-3 text-sm text-white/50 text-center">
+                                                <div className="px-4 py-3 text-sm text-muted-foreground text-center">
                                                     พิมพ์เพื่อเพิ่มหมวดหมู่ใหม่
                                                 </div>
                                             )}
@@ -221,8 +221,8 @@ export function AddWorkDialog({ isOpen, onOpenChange, projectId, initialData }: 
 
                         {/* Theme Color */}
                         <div className="col-span-2 sm:col-span-1 space-y-3">
-                            <Label className="text-[11px] font-black uppercase text-white/30 tracking-widest pl-1">สีธีม</Label>
-                            <div className="flex items-center gap-2 bg-white/5 border border-white/10 p-2 rounded-2xl h-14">
+                            <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest pl-1">สีธีม</Label>
+                            <div className="flex items-center gap-2 bg-muted/40 dark:bg-white/5 border border-border dark:border-white/10 p-2 rounded-2xl h-14">
                                 {GANTT_COLORS.map(c => (
                                     <button
                                         key={c.value}
@@ -242,30 +242,30 @@ export function AddWorkDialog({ isOpen, onOpenChange, projectId, initialData }: 
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                         <div className="space-y-3">
-                            <Label className="text-[11px] font-black uppercase text-white/30 tracking-widest pl-1">วันที่เริ่ม</Label>
+                            <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest pl-1">วันที่เริ่ม</Label>
                             <div className="relative group">
-                                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/20 group-focus-within:text-primary transition-colors" />
+                                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/60 group-focus-within:text-primary transition-colors" />
                                 <Input
                                     type="date"
                                     required
                                     value={formData.startDate}
                                     onChange={e => setFormData({ ...formData, startDate: e.target.value })}
-                                    className="bg-white/5 border-white/10 h-14 rounded-2xl pl-12 focus:ring-primary/20 text-base"
+                                    className="bg-muted/40 dark:bg-white/5 border-border dark:border-white/10 h-14 rounded-2xl pl-12 focus:ring-primary/20 text-base"
                                 />
                             </div>
                         </div>
                         <div className="space-y-3">
-                            <Label className="text-[11px] font-black uppercase text-white/30 tracking-widest pl-1">วันที่สิ้นสุด</Label>
+                            <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest pl-1">วันที่สิ้นสุด</Label>
                             <div className="relative group">
-                                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/20 group-focus-within:text-primary transition-colors" />
+                                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/60 group-focus-within:text-primary transition-colors" />
                                 <Input
                                     type="date"
                                     required
                                     value={formData.endDate}
                                     onChange={e => setFormData({ ...formData, endDate: e.target.value })}
-                                    className="bg-white/5 border-white/10 h-14 rounded-2xl pl-12 focus:ring-primary/20 text-base"
+                                    className="bg-muted/40 dark:bg-white/5 border-border dark:border-white/10 h-14 rounded-2xl pl-12 focus:ring-primary/20 text-base"
                                 />
                             </div>
                         </div>
@@ -273,20 +273,20 @@ export function AddWorkDialog({ isOpen, onOpenChange, projectId, initialData }: 
 
                     {/* Description */}
                     <div className="space-y-3">
-                        <Label className="text-[11px] font-black uppercase text-white/30 tracking-widest pl-1">รายละเอียดงาน</Label>
+                        <Label className="text-[11px] font-black uppercase text-muted-foreground tracking-widest pl-1">รายละเอียดงาน</Label>
                         <div className="relative group">
-                            <FileText className="absolute left-4 top-4 w-5 h-5 text-white/20 group-focus-within:text-primary transition-colors" />
+                            <FileText className="absolute left-4 top-4 w-5 h-5 text-muted-foreground/60 group-focus-within:text-primary transition-colors" />
                             <Textarea
                                 value={formData.description}
                                 onChange={e => setFormData({ ...formData, description: e.target.value })}
-                                className="bg-white/5 border-white/10 min-h-[100px] rounded-2xl pl-12 py-4 focus:ring-primary/20 resize-none text-base leading-relaxed placeholder:text-white/10"
+                                className="bg-muted/40 dark:bg-white/5 border-border dark:border-white/10 min-h-[100px] rounded-2xl pl-12 py-4 focus:ring-primary/20 resize-none text-base leading-relaxed placeholder:text-muted-foreground/50"
                                 placeholder="ระบุรายละเอียดเพิ่มเติม..."
                             />
                         </div>
                     </div>
 
-                    <div className="pt-6 flex items-center justify-between gap-4 border-t border-white/5 mt-2">
-                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="rounded-2xl h-14 px-8 text-white/40 hover:text-white hover:bg-white/5 text-base">
+                    <div className="pt-6 flex items-center justify-between gap-4 border-t border-border dark:border-white/5 mt-2">
+                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} className="rounded-2xl h-14 px-8 text-muted-foreground hover:text-foreground hover:bg-muted dark:text-white/50 dark:hover:text-white dark:hover:bg-white/5 text-base">
                             ยกเลิก
                         </Button>
                         {initialData && (

@@ -305,7 +305,7 @@ export default function ProjectsPage() {
                                             "group flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0",
                                             isActive
                                                 ? "bg-foreground text-background shadow-md shadow-black/10 font-semibold"
-                                                : "text-muted-foreground hover:text-foreground hover:bg-white/5"
+                                                : "text-muted-foreground hover:text-foreground hover:bg-muted/60 dark:hover:bg-white/5"
                                         )}
                                     >
                                         <Icon className={cn("w-4 h-4 transition-colors shrink-0", isActive ? "text-background" : tab.color || "text-muted-foreground")} />
@@ -315,7 +315,7 @@ export default function ProjectsPage() {
                                                 "px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums transition-colors",
                                                 isActive
                                                     ? "bg-background/20 text-background"
-                                                    : "bg-white/10 text-muted-foreground group-hover:text-foreground group-hover:bg-white/15"
+                                                    : "bg-muted text-muted-foreground group-hover:text-foreground dark:bg-white/10 dark:group-hover:bg-white/15"
                                             )}
                                         >
                                             {tab.count}
@@ -337,7 +337,7 @@ export default function ProjectsPage() {
                             placeholder={t.projects.search_placeholder}
                             value={searchQuery}
                             onChange={(e) => updateUrl("q", e.target.value)}
-                            className="w-full pl-9 pr-4 py-2 bg-background/50 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-sm"
+                            className="w-full pl-9 pr-4 py-2 bg-background/50 border border-border dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all text-sm"
                         />
                     </div>
 
@@ -348,7 +348,7 @@ export default function ProjectsPage() {
                             <select
                                 value={sortBy}
                                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                                className="pl-3 pr-8 py-2 bg-background/50 border border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer text-sm font-medium"
+                                className="pl-3 pr-8 py-2 bg-background/50 border border-border dark:border-white/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all appearance-none cursor-pointer text-sm font-medium"
                             >
                                 <option value="recent">Recently Active</option>
                                 <option value="name">Name (A-Z)</option>
@@ -367,7 +367,7 @@ export default function ProjectsPage() {
                                 "px-3 py-2 border rounded-xl transition-all duration-300 flex items-center gap-2 shrink-0",
                                 showArchived
                                     ? "bg-gray-500/20 text-gray-500 border-gray-500/50"
-                                    : "bg-background/50 border-white/10 hover:bg-muted/50 text-muted-foreground"
+                                    : "bg-background/50 border-border dark:border-white/10 hover:bg-muted/50 text-muted-foreground"
                             )}
                             title={showArchived ? "Show Active Projects" : "Show Archived Projects"}
                         >
@@ -379,21 +379,21 @@ export default function ProjectsPage() {
                         <div className="flex items-center gap-1 bg-muted/30 rounded-xl p-1 shrink-0">
                             <button
                                 onClick={() => setColumns(1)}
-                                className={`p-2 rounded-lg transition-all ${columns === 1 ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-white/10'}`}
+                                className={`p-2 rounded-lg transition-all ${columns === 1 ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted dark:hover:bg-white/10'}`}
                                 title="1 Column (คอลัมน์เดียว)"
                             >
                                 <LayoutList className="w-4 h-4" />
                             </button>
                             <button
                                 onClick={() => setColumns(2)}
-                                className={`p-2 rounded-lg transition-all ${columns === 2 ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-white/10'}`}
+                                className={`p-2 rounded-lg transition-all ${columns === 2 ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted dark:hover:bg-white/10'}`}
                                 title="2 Columns (แสดงคู่)"
                             >
                                 <LayoutGrid className="w-4 h-4" />
                             </button>
                             <button
                                 onClick={() => setColumns(3)}
-                                className={`p-2 rounded-lg transition-all hidden sm:flex ${columns === 3 ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-white/10'}`}
+                                className={`p-2 rounded-lg transition-all hidden sm:flex ${columns === 3 ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted dark:hover:bg-white/10'}`}
                                 title="3 Columns (3 คอลัมน์)"
                             >
                                 <Grid3x3 className="w-4 h-4" />

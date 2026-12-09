@@ -321,28 +321,28 @@ export function MarketOverview() {
 
     return (
         <div className="w-full mb-8">
-            <div className="relative overflow-hidden rounded-3xl glass-card border border-white/10 shadow-2xl">
+            <div className="relative overflow-hidden rounded-3xl glass-card border border-border dark:border-white/10 shadow-2xl">
                 <div className={cn("absolute inset-0 opacity-10 bg-gradient-to-br transition-colors duration-700", currentAsset.color)} />
                 <div className="relative z-10 p-6 md:p-8">
                     <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 mb-8">
-                        <div className="flex items-center gap-2 p-1 bg-black/20 backdrop-blur-md rounded-xl border border-white/5 overflow-x-auto max-w-full scrollbar-hide">
+                        <div className="flex items-center gap-2 p-1 bg-muted/60 dark:bg-black/20 backdrop-blur-md rounded-xl border border-border dark:border-white/5 overflow-x-auto max-w-full scrollbar-hide">
                             {(Object.keys(assetConfig) as AssetType[]).map((tab) => (
-                                <button key={tab} onClick={() => setActiveAsset(tab)} className={cn("px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all flex items-center gap-2 whitespace-nowrap", activeAsset === tab ? "bg-white/10 text-white shadow-lg border border-white/10" : "text-muted-foreground hover:text-white hover:bg-white/5")}>
+                                <button key={tab} onClick={() => setActiveAsset(tab)} className={cn("px-4 py-2 rounded-lg text-xs font-bold uppercase transition-all flex items-center gap-2 whitespace-nowrap", activeAsset === tab ? "bg-background text-foreground shadow-sm border border-border dark:bg-white/10 dark:text-white dark:border-white/10" : "text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:text-white dark:hover:bg-white/5")}>
                                     {assetConfig[tab].icon} <span>{assetConfig[tab].label}</span>
                                 </button>
                             ))}
                         </div>
                         <div className="flex items-center gap-3">
-                            <div className="flex items-center bg-black/40 backdrop-blur-md rounded-full p-1 border border-white/10">
+                            <div className="flex items-center bg-muted/60 dark:bg-black/40 backdrop-blur-md rounded-full p-1 border border-border dark:border-white/10">
                                 {(['THB', 'USD'] as CurrencyType[]).map(c => (
-                                    <button key={c} onClick={() => setCurrency(c)} className={cn("px-3 py-1.5 rounded-full text-[10px] font-bold transition-all", currency === c ? "bg-white/10 text-white shadow-sm border border-white/10" : "text-muted-foreground hover:text-white")}>
+                                    <button key={c} onClick={() => setCurrency(c)} className={cn("px-3 py-1.5 rounded-full text-[10px] font-bold transition-all", currency === c ? "bg-background text-foreground shadow-sm border border-border dark:bg-white/10 dark:text-white dark:border-white/10" : "text-muted-foreground hover:text-foreground dark:hover:text-white")}>
                                         {c === 'THB' ? '฿' : '$'} {c}
                                     </button>
                                 ))}
                             </div>
-                            <div className="flex items-center gap-1 bg-black/20 backdrop-blur-md rounded-lg p-1 border border-white/5">
+                            <div className="flex items-center gap-1 bg-muted/60 dark:bg-black/20 backdrop-blur-md rounded-lg p-1 border border-border dark:border-white/5">
                                 {(['1D', '1M', '1Y'] as TimeframeType[]).map(tf => (
-                                    <button key={tf} onClick={() => setTimeframe(tf)} className={cn("px-3 py-1.5 rounded-md text-[10px] font-bold transition-all", timeframe === tf ? "bg-white/20 text-white shadow-sm" : "text-muted-foreground hover:text-white")}>
+                                    <button key={tf} onClick={() => setTimeframe(tf)} className={cn("px-3 py-1.5 rounded-md text-[10px] font-bold transition-all", timeframe === tf ? "bg-background text-foreground shadow-sm dark:bg-white/20 dark:text-white" : "text-muted-foreground hover:text-foreground dark:hover:text-white")}>
                                         {tf}
                                     </button>
                                 ))}
@@ -367,7 +367,7 @@ export function MarketOverview() {
                                     <button
                                         onClick={handleRefresh}
                                         disabled={loading || chartLoading}
-                                        className="p-1 hover:bg-white/10 rounded-md transition-colors disabled:opacity-50"
+                                        className="p-1 hover:bg-muted dark:hover:bg-white/10 rounded-md transition-colors disabled:opacity-50"
                                         title="Refresh Data"
                                     >
                                         <RefreshCcw className={cn("w-3.5 h-3.5", (loading || chartLoading) && "animate-spin")} />
@@ -379,7 +379,7 @@ export function MarketOverview() {
                                     </span>
                                 )}
                             </h2>
-                            <div className="text-4xl sm:text-5xl font-black text-white font-mono tracking-tighter">
+                            <div className="text-4xl sm:text-5xl font-black text-foreground font-mono tracking-tighter">
                                 <AnimatePresence mode="wait">
                                     <motion.div key={currency + activeAsset + current} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.2 }}>
                                         {activeAsset === 'currency' ? '' : (currency === 'THB' ? '฿' : '$')}

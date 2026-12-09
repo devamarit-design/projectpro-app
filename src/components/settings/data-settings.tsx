@@ -130,12 +130,12 @@ export function DataSettings() {
 
             <div className="grid md:grid-cols-2 gap-6">
                 {/* Export Card */}
-                <div className="bg-zinc-900/50 border border-white/5 rounded-2xl p-6 space-y-4 hover:border-primary/20 transition-all group">
+                <div className="bg-card border border-border dark:bg-zinc-900/50 dark:border-white/5 rounded-2xl p-6 space-y-4 hover:border-primary/20 transition-all group">
                     <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform">
                         <Download className="w-6 h-6" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-medium text-white">{t.settings.data.backup.title}</h3>
+                        <h3 className="text-lg font-medium text-foreground">{t.settings.data.backup.title}</h3>
                         <p className="text-sm text-muted-foreground mt-1">
                             {t.settings.data.backup.desc}
                         </p>
@@ -152,14 +152,14 @@ export function DataSettings() {
                 </div>
 
                 {/* Import Card */}
-                <div className="bg-zinc-900/50 border border-white/5 rounded-2xl p-6 space-y-4 hover:border-orange-500/20 transition-all group">
+                <div className="bg-card border border-border dark:bg-zinc-900/50 dark:border-white/5 rounded-2xl p-6 space-y-4 hover:border-orange-500/20 transition-all group">
                     <div className="w-12 h-12 rounded-xl bg-orange-500/10 flex items-center justify-center text-orange-500 group-hover:scale-110 transition-transform">
                         <Upload className="w-6 h-6" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-medium text-white">{t.settings.data.restore.title}</h3>
+                        <h3 className="text-lg font-medium text-foreground">{t.settings.data.restore.title}</h3>
                         <p className="text-sm text-muted-foreground mt-1">
-                            {t.settings.data.restore.desc} <span className="text-orange-400">{t.settings.data.restore.warning}</span>
+                            {t.settings.data.restore.desc} <span className="text-orange-500 dark:text-orange-400">{t.settings.data.restore.warning}</span>
                         </p>
                     </div>
 
@@ -174,7 +174,7 @@ export function DataSettings() {
                     <button
                         onClick={handleImportClick}
                         disabled={isRestoring}
-                        className="w-full py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl font-medium transition-colors flex items-center justify-center gap-2 border border-white/10"
+                        className="w-full py-3 bg-secondary hover:bg-secondary/80 text-secondary-foreground dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-white rounded-xl font-medium transition-colors flex items-center justify-center gap-2 border border-border dark:border-white/10"
                     >
                         {isRestoring ? (
                             <RefreshCcw className="w-4 h-4 animate-spin" />

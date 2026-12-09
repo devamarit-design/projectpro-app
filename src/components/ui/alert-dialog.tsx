@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { useBackNavigation } from "@/hooks/use-back-navigation"
@@ -42,13 +43,19 @@ const AlertDialogContent = React.forwardRef<
     React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => {
     const context = React.useContext(AlertDialogContext)
-    if (!context?.open) return null
+    const [mounted, setMounted] = React.useState(false)
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+    React.useEffect(() => {
+        setMounted(true)
+    }, [])
+
+    if (!context?.open || !mounted || typeof document === "undefined") return null
+
+    return createPortal(
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
             {/* Overlay */}
             <div
-                className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm data-[state=open]:animate-in fade-in-0"
+                className="fixed inset-0 bg-black/80 backdrop-blur-sm data-[state=open]:animate-in fade-in-0"
                 onClick={() => context.onOpenChange?.(false)}
             />
 
@@ -56,12 +63,13 @@ const AlertDialogContent = React.forwardRef<
             <div
                 ref={ref}
                 className={cn(
-                    "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 animate-in fade-in-0 zoom-in-95 slide-in-from-left-1/2 slide-in-from-top-[48%] sm:rounded-lg",
+                    "relative z-10 grid w-full max-w-lg gap-4 border border-border bg-background p-6 shadow-lg duration-200 animate-in fade-in-0 zoom-in-95 rounded-2xl",
                     className
                 )}
                 {...props}
             />
-        </div>
+        </div>,
+        document.body
     )
 })
 AlertDialogContent.displayName = "AlertDialogContent"
