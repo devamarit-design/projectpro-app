@@ -265,7 +265,7 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
     }
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
             <div className="bg-background w-full max-w-md rounded-xl border border-border shadow-2xl p-6 relative max-h-[90vh] overflow-y-auto">
                 <button onClick={onClose} className="absolute top-4 right-4 text-muted-foreground hover:text-foreground z-10">✕</button>
 
@@ -345,13 +345,13 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
                                 <CheckCircle className="w-5 h-5" /> Scan Complete
                             </div>
 
-                            <div className="text-left space-y-3 bg-muted/30 p-4 rounded-xl border border-white/5">
+                            <div className="text-left space-y-3 bg-muted/30 p-4 rounded-xl border border-border dark:border-white/5">
                                 <div className="space-y-1">
                                     <label className="text-xs text-muted-foreground uppercase font-bold">Merchant</label>
                                     <input
                                         value={extractedData.merchant}
                                         onChange={(e) => setExtractedData({ ...extractedData, merchant: e.target.value })}
-                                        className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-sm font-medium focus:ring-1 focus:ring-primary"
+                                        className="w-full bg-background border border-input dark:border-white/10 rounded-lg px-3 py-2 text-sm font-medium focus:ring-1 focus:ring-primary"
                                     />
                                 </div>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -361,7 +361,7 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
                                             type="date"
                                             value={extractedData.date}
                                             onChange={(e) => setExtractedData({ ...extractedData, date: e.target.value })}
-                                            className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-sm font-medium focus:ring-1 focus:ring-primary"
+                                            className="w-full bg-background border border-input dark:border-white/10 rounded-lg px-3 py-2 text-sm font-medium focus:ring-1 focus:ring-primary"
                                         />
                                     </div>
                                     <div className="space-y-1">
@@ -370,20 +370,20 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
                                             type="number"
                                             value={extractedData.total}
                                             onChange={(e) => setExtractedData({ ...extractedData, total: parseFloat(e.target.value) })}
-                                            className="w-full bg-background border border-white/10 rounded-lg px-3 py-2 text-sm font-medium focus:ring-1 focus:ring-primary text-right"
+                                            className="w-full bg-background border border-input dark:border-white/10 rounded-lg px-3 py-2 text-sm font-medium focus:ring-1 focus:ring-primary text-right"
                                         />
                                     </div>
                                 </div>
 
                                 {/* Extracted Items Summary */}
-                                <div className="space-y-2 pt-2 border-t border-dashed border-white/10 mt-2">
+                                <div className="space-y-2 pt-2 border-t border-dashed border-border dark:border-white/10 mt-2">
                                     <div className="flex items-center justify-between text-xs font-bold text-muted-foreground uppercase">
                                         <span>Extracted Items</span>
                                         <span className="bg-primary/10 text-primary px-1.5 py-0.5 rounded text-[10px]">{extractedData.items.length} Items</span>
                                     </div>
                                     <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
                                         {extractedData.items.map((item, i) => (
-                                            <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-black/20 text-xs hover:bg-black/30 transition-colors">
+                                            <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-muted/60 dark:bg-black/20 text-xs hover:bg-muted dark:hover:bg-black/30 transition-colors">
                                                 <span className="text-foreground/90 truncate mr-2 flex-1">{item.description}</span>
                                                 <span className="font-mono text-primary font-medium">฿{item.amount.toLocaleString()}</span>
                                             </div>

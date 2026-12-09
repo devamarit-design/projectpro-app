@@ -123,9 +123,9 @@ export function CalendarEventSheet({ event, onClose, onEdit }: CalendarEventShee
                 onClick={onClose}
             />
 
-            <div className="relative w-full max-w-md h-full bg-card/95 backdrop-blur-3xl border-l border-white/10 shadow-2xl animate-in slide-in-from-right duration-300 flex flex-col">
+            <div className="relative w-full max-w-md h-full bg-card/95 backdrop-blur-3xl border-l border-border dark:border-white/10 shadow-2xl animate-in slide-in-from-right duration-300 flex flex-col">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] border-b border-white/10 shrink-0">
+                <div className="flex items-center justify-between p-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] border-b border-border dark:border-white/10 shrink-0">
                     <div className="flex items-center gap-3">
                         <div className={cn("p-3 rounded-xl border",
                             isVoucher ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
@@ -184,7 +184,7 @@ export function CalendarEventSheet({ event, onClose, onEdit }: CalendarEventShee
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
 
                     {/* Hero Card */}
-                    <div className="glass-card rounded-2xl p-6 border border-white/5 bg-gradient-to-br from-background/50 to-muted/20 text-center space-y-2 relative overflow-hidden">
+                    <div className="glass-card rounded-2xl p-6 border border-border dark:border-white/5 bg-gradient-to-br from-background/50 to-muted/20 text-center space-y-2 relative overflow-hidden">
                         <h3 className="text-lg font-bold text-foreground leading-tight px-4 break-words">
                             {event.title.replace(/^(📋|💰)\s*/, "")}
                         </h3>
@@ -212,7 +212,7 @@ export function CalendarEventSheet({ event, onClose, onEdit }: CalendarEventShee
                     </div>
 
                     {/* Status Pill / Dropdown */}
-                    <div className="glass-card p-1 rounded-xl border border-white/5 bg-muted/20 flex flex-col">
+                    <div className="glass-card p-1 rounded-xl border border-border dark:border-white/5 bg-muted/20 flex flex-col">
                         {isTask && event.extendedProps.projectId ? (
                             <div className="relative">
                                 <select
@@ -247,7 +247,7 @@ export function CalendarEventSheet({ event, onClose, onEdit }: CalendarEventShee
                     {/* Details Grid */}
                     <div className="grid grid-cols-1 gap-3">
                         {/* Project Info */}
-                        <div className="glass-card p-4 rounded-xl border border-white/5 flex items-center justify-between">
+                        <div className="glass-card p-4 rounded-xl border border-border dark:border-white/5 flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="p-2 rounded-full bg-indigo-500/10 text-indigo-500">
                                     <FolderKanban className="w-4 h-4" />
@@ -260,7 +260,7 @@ export function CalendarEventSheet({ event, onClose, onEdit }: CalendarEventShee
                         </div>
 
                         {/* Assignee / Worker */}
-                        <div className="glass-card p-4 rounded-xl border border-white/5 flex items-center justify-between">
+                        <div className="glass-card p-4 rounded-xl border border-border dark:border-white/5 flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div className="p-2 rounded-full bg-pink-500/10 text-pink-500">
                                     <User className="w-4 h-4" />
@@ -280,7 +280,7 @@ export function CalendarEventSheet({ event, onClose, onEdit }: CalendarEventShee
 
                         {/* Task Specifics */}
                         {isTask && (
-                            <div className="glass-card p-4 rounded-xl border border-white/5 flex items-center justify-between">
+                            <div className="glass-card p-4 rounded-xl border border-border dark:border-white/5 flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <div className="p-2 rounded-full bg-orange-500/10 text-orange-500">
                                         <Flag className="w-4 h-4" />
@@ -300,7 +300,7 @@ export function CalendarEventSheet({ event, onClose, onEdit }: CalendarEventShee
 
                         {/* Installment Specifics */}
                         {isInstallment && (
-                            <div className="glass-card p-4 rounded-xl border border-white/5 flex items-center justify-between">
+                            <div className="glass-card p-4 rounded-xl border border-border dark:border-white/5 flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <div className="p-2 rounded-full bg-teal-500/10 text-teal-500">
                                         <AlignLeft className="w-4 h-4" />

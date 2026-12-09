@@ -75,7 +75,7 @@ export function NotificationSettings() {
                     )}
                 </div>
 
-                <div className="bg-muted/30 p-6 rounded-xl border border-white/5 space-y-8">
+                <div className="bg-muted/30 p-6 rounded-xl border border-border dark:border-white/5 space-y-8">
 
                     {/* Warning Days - Tasks */}
                     <div className="space-y-4">
@@ -84,7 +84,7 @@ export function NotificationSettings() {
                                 <Clock className="w-4 h-4 text-primary" />
                                 {t.settings.notifications?.warning_days_task || "Task Advance Warning (Days)"}
                             </label>
-                            <span className="text-sm font-mono bg-background border border-white/10 px-3 py-1 rounded-lg min-w-[3rem] text-center">
+                            <span className="text-sm font-mono bg-background border border-border dark:border-white/10 px-3 py-1 rounded-lg min-w-[3rem] text-center">
                                 {localSettings.warnDaysTasks || 3}
                             </span>
                         </div>
@@ -108,7 +108,7 @@ export function NotificationSettings() {
                                 <Clock className="w-4 h-4 text-rose-500" />
                                 {t.settings.notifications?.warning_days_expense || "Expense Advance Warning (Days)"}
                             </label>
-                            <span className="text-sm font-mono bg-background border border-white/10 px-3 py-1 rounded-lg min-w-[3rem] text-center">
+                            <span className="text-sm font-mono bg-background border border-border dark:border-white/10 px-3 py-1 rounded-lg min-w-[3rem] text-center">
                                 {localSettings.warnDaysExpenses || 7}
                             </span>
                         </div>

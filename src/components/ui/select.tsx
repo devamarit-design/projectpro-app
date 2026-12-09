@@ -116,8 +116,8 @@ const SelectItem = React.forwardRef<HTMLDivElement, SelectItemProps>(
             <div
                 ref={ref}
                 className={cn(
-                    "relative flex w-full cursor-pointer select-none items-center rounded-lg py-2.5 pl-3 pr-8 text-sm outline-none hover:bg-white/10 transition-colors",
-                    isSelected && "bg-white/5 font-bold text-primary",
+                    "relative flex w-full cursor-pointer select-none items-center rounded-lg py-2.5 pl-3 pr-8 text-sm outline-none hover:bg-accent hover:text-accent-foreground transition-colors",
+                    isSelected && "bg-accent/70 font-bold text-primary",
                     className
                 )}
                 onClick={() => {

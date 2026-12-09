@@ -98,15 +98,15 @@ export function SecuritySettings() {
             )}
 
             {/* Main Card */}
-            <div className="bg-zinc-900/50 border border-white/5 rounded-2xl p-6">
+            <div className="bg-card border border-border dark:bg-zinc-900/50 dark:border-white/5 rounded-2xl p-6">
                 <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-4">
-                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${hasPin ? "bg-emerald-500/10 text-emerald-500" : "bg-white/5 text-muted-foreground"
+                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${hasPin ? "bg-emerald-500/10 text-emerald-500" : "bg-muted dark:bg-white/5 text-muted-foreground"
                             }`}>
                             {hasPin ? <Lock className="w-6 h-6" /> : <Unlock className="w-6 h-6" />}
                         </div>
                         <div>
-                            <h3 className="text-lg font-medium text-white">{t.settings.security.lock.title}</h3>
+                            <h3 className="text-lg font-medium text-foreground">{t.settings.security.lock.title}</h3>
                             <p className="text-sm text-muted-foreground">
                                 {hasPin ? t.settings.security.lock.enabled : t.settings.security.lock.disabled}
                             </p>
@@ -116,7 +116,7 @@ export function SecuritySettings() {
                         <button
                             onClick={() => setMode(hasPin ? "change" : "set")}
                             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${hasPin
-                                ? "bg-white/5 hover:bg-white/10 text-white border border-white/10"
+                                ? "bg-muted hover:bg-muted/80 text-foreground border border-border dark:bg-white/5 dark:hover:bg-white/10 dark:border-white/10"
                                 : "bg-primary hover:bg-primary/90 text-primary-foreground"
                                 }`}
                         >
@@ -137,7 +137,7 @@ export function SecuritySettings() {
                                     pattern="[0-9]*"
                                     value={inputPin}
                                     onChange={(e) => setInputPin(e.target.value)}
-                                    className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-primary/50 outline-none"
+                                    className="w-full bg-background border border-input dark:bg-zinc-950 dark:border-white/10 rounded-xl px-4 py-3 text-foreground focus:ring-2 focus:ring-primary/50 outline-none"
                                     placeholder={t.settings.security.form.placeholder}
                                 />
                             </div>
@@ -148,13 +148,13 @@ export function SecuritySettings() {
                                     inputMode="numeric"
                                     value={confirmPin}
                                     onChange={(e) => setConfirmPin(e.target.value)}
-                                    className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-primary/50 outline-none"
+                                    className="w-full bg-background border border-input dark:bg-zinc-950 dark:border-white/10 rounded-xl px-4 py-3 text-foreground focus:ring-2 focus:ring-primary/50 outline-none"
                                     placeholder={t.settings.security.form.confirm_pin}
                                 />
                             </div>
                             <div className="flex gap-3 pt-2">
                                 <button onClick={handleSetPin} className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl font-medium hover:bg-primary/90">{t.settings.security.form.save}</button>
-                                <button onClick={resetForm} className="px-6 bg-transparent border border-white/10 text-muted-foreground hover:text-white py-2.5 rounded-xl font-medium">{t.settings.security.form.cancel}</button>
+                                <button onClick={resetForm} className="px-6 bg-transparent border border-border dark:border-white/10 text-muted-foreground hover:text-foreground py-2.5 rounded-xl font-medium">{t.settings.security.form.cancel}</button>
                             </div>
                         </div>
                     </div>
@@ -170,10 +170,10 @@ export function SecuritySettings() {
                                     inputMode="numeric"
                                     value={currentPin}
                                     onChange={(e) => setCurrentPin(e.target.value)}
-                                    className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-primary/50 outline-none"
+                                    className="w-full bg-background border border-input dark:bg-zinc-950 dark:border-white/10 rounded-xl px-4 py-3 text-foreground focus:ring-2 focus:ring-primary/50 outline-none"
                                 />
                             </div>
-                            <div className="h-px bg-white/5 my-2" />
+                            <div className="h-px bg-border dark:bg-white/5 my-2" />
                             <div className="space-y-2">
                                 <label className="text-sm font-medium text-muted-foreground">{t.settings.security.form.new_pin}</label>
                                 <input
@@ -181,7 +181,7 @@ export function SecuritySettings() {
                                     inputMode="numeric"
                                     value={inputPin}
                                     onChange={(e) => setInputPin(e.target.value)}
-                                    className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-primary/50 outline-none"
+                                    className="w-full bg-background border border-input dark:bg-zinc-950 dark:border-white/10 rounded-xl px-4 py-3 text-foreground focus:ring-2 focus:ring-primary/50 outline-none"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -191,16 +191,16 @@ export function SecuritySettings() {
                                     inputMode="numeric"
                                     value={confirmPin}
                                     onChange={(e) => setConfirmPin(e.target.value)}
-                                    className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-primary/50 outline-none"
+                                    className="w-full bg-background border border-input dark:bg-zinc-950 dark:border-white/10 rounded-xl px-4 py-3 text-foreground focus:ring-2 focus:ring-primary/50 outline-none"
                                 />
                             </div>
                             <div className="flex gap-3 pt-2">
                                 <button onClick={handleChangePin} className="flex-1 bg-primary text-primary-foreground py-2.5 rounded-xl font-medium hover:bg-primary/90">{t.settings.security.form.update}</button>
-                                <button onClick={resetForm} className="px-6 bg-transparent border border-white/10 text-muted-foreground hover:text-white py-2.5 rounded-xl font-medium">{t.settings.security.form.cancel}</button>
+                                <button onClick={resetForm} className="px-6 bg-transparent border border-border dark:border-white/10 text-muted-foreground hover:text-foreground py-2.5 rounded-xl font-medium">{t.settings.security.form.cancel}</button>
                             </div>
                         </div>
 
-                        <div className="pt-4 border-t border-white/5">
+                        <div className="pt-4 border-t border-border dark:border-white/5">
                             <button
                                 onClick={() => setMode("disable")}
                                 className="text-red-500 text-sm font-medium flex items-center gap-2 hover:opacity-80"
@@ -224,11 +224,11 @@ export function SecuritySettings() {
                                     inputMode="numeric"
                                     value={currentPin}
                                     onChange={(e) => setCurrentPin(e.target.value)}
-                                    className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-red-500/50 outline-none"
+                                    className="w-full bg-background border border-input dark:bg-zinc-950 dark:border-white/10 rounded-xl px-4 py-3 text-foreground focus:ring-2 focus:ring-red-500/50 outline-none"
                                 />
                                 <div className="flex gap-3 pt-2">
                                     <button onClick={handleDisablePin} className="flex-1 bg-red-600 text-white py-2.5 rounded-xl font-medium hover:bg-red-700">{t.settings.security.disable.confirm_btn}</button>
-                                    <button onClick={resetForm} className="px-6 bg-transparent border border-white/10 text-muted-foreground hover:text-white py-2.5 rounded-xl font-medium">{t.settings.security.form.cancel}</button>
+                                    <button onClick={resetForm} className="px-6 bg-transparent border border-border dark:border-white/10 text-muted-foreground hover:text-foreground py-2.5 rounded-xl font-medium">{t.settings.security.form.cancel}</button>
                                 </div>
                             </div>
                         </div>

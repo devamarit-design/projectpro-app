@@ -317,12 +317,12 @@ export function AIExpenseAuditor({ projectId }: AIExpenseAuditorProps) {
                     </div>
 
                     {/* SECTION TABS */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-white/10 hide-scrollbar text-xs">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-border dark:border-white/10 hide-scrollbar text-xs">
                         <button
                             onClick={() => setActiveTab("all")}
                             className={cn(
                                 "px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap",
-                                activeTab === "all" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-white/5"
+                                activeTab === "all" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted dark:hover:bg-white/5"
                             )}
                         >
                             ดูทุกเรื่อง (Overview)
@@ -331,7 +331,7 @@ export function AIExpenseAuditor({ projectId }: AIExpenseAuditorProps) {
                             onClick={() => setActiveTab("category")}
                             className={cn(
                                 "px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap flex items-center gap-1.5",
-                                activeTab === "category" ? "bg-amber-500/20 text-amber-300 border border-amber-500/30" : "text-muted-foreground hover:bg-white/5"
+                                activeTab === "category" ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30" : "text-muted-foreground hover:bg-muted dark:hover:bg-white/5"
                             )}
                         >
                             <span>หมวดหมู่ต้องสงสัย</span>
@@ -345,7 +345,7 @@ export function AIExpenseAuditor({ projectId }: AIExpenseAuditorProps) {
                             onClick={() => setActiveTab("slips")}
                             className={cn(
                                 "px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap flex items-center gap-1.5",
-                                activeTab === "slips" ? "bg-rose-500/20 text-rose-300 border border-rose-500/30" : "text-muted-foreground hover:bg-white/5"
+                                activeTab === "slips" ? "bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30" : "text-muted-foreground hover:bg-muted dark:hover:bg-white/5"
                             )}
                         >
                             <span>สลิปตกหล่น</span>
@@ -359,7 +359,7 @@ export function AIExpenseAuditor({ projectId }: AIExpenseAuditorProps) {
                             onClick={() => setActiveTab("duplicates")}
                             className={cn(
                                 "px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap flex items-center gap-1.5",
-                                activeTab === "duplicates" ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" : "text-muted-foreground hover:bg-white/5"
+                                activeTab === "duplicates" ? "bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30" : "text-muted-foreground hover:bg-muted dark:hover:bg-white/5"
                             )}
                         >
                             <span>เสี่ยงจ่ายซ้ำ</span>
@@ -373,7 +373,7 @@ export function AIExpenseAuditor({ projectId }: AIExpenseAuditorProps) {
                             onClick={() => setActiveTab("fuel")}
                             className={cn(
                                 "px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap flex items-center gap-1.5",
-                                activeTab === "fuel" ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30" : "text-muted-foreground hover:bg-white/5"
+                                activeTab === "fuel" ? "bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30" : "text-muted-foreground hover:bg-muted dark:hover:bg-white/5"
                             )}
                         >
                             <span>ค่าน้ำมัน & ยานพาหนะ</span>
@@ -382,7 +382,7 @@ export function AIExpenseAuditor({ projectId }: AIExpenseAuditorProps) {
                             onClick={() => setActiveTab("distribution")}
                             className={cn(
                                 "px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap flex items-center gap-1.5",
-                                activeTab === "distribution" ? "bg-primary/20 text-primary border border-primary/30" : "text-muted-foreground hover:bg-white/5"
+                                activeTab === "distribution" ? "bg-primary/20 text-primary border border-primary/30" : "text-muted-foreground hover:bg-muted dark:hover:bg-white/5"
                             )}
                         >
                             <span>สัดส่วนต้นทุน & โปรเจกต์ย่อย</span>
@@ -391,7 +391,7 @@ export function AIExpenseAuditor({ projectId }: AIExpenseAuditorProps) {
                             onClick={() => setActiveTab("insights")}
                             className={cn(
                                 "px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap flex items-center gap-1.5",
-                                activeTab === "insights" ? "bg-primary/20 text-primary border border-primary/30" : "text-muted-foreground hover:bg-white/5"
+                                activeTab === "insights" ? "bg-primary/20 text-primary border border-primary/30" : "text-muted-foreground hover:bg-muted dark:hover:bg-white/5"
                             )}
                         >
                             <span>ข้อเสนอแนะ AI</span>

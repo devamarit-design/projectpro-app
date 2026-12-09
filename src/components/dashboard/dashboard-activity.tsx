@@ -136,7 +136,7 @@ export function DashboardActivity({ className, limit, showViewAll = false }: Das
 
     return (
         <>
-            <div className="glass-card rounded-2xl p-6 border border-white/5 space-y-6 h-full overflow-hidden flex flex-col">
+            <div className="glass-card rounded-2xl p-6 border border-border dark:border-white/5 space-y-6 h-full overflow-hidden flex flex-col">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shrink-0">
                     <h3 className="text-lg font-bold flex items-center gap-2">
                         <TrendingUp className="w-5 h-5 text-primary" />
@@ -153,7 +153,7 @@ export function DashboardActivity({ className, limit, showViewAll = false }: Das
                             <select
                                 value={sortBy}
                                 onChange={(e) => setSortBy(e.target.value as any)}
-                                className="w-full pl-8 pr-2 py-1.5 bg-background/50 border border-white/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary h-8 appearance-none cursor-pointer hover:bg-white/5 transition-colors"
+                                className="w-full pl-8 pr-2 py-1.5 bg-background/50 border border-border dark:border-white/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary h-8 appearance-none cursor-pointer hover:bg-muted/50 dark:hover:bg-white/5 transition-colors"
                             >
                                 <option value="timestamp">{t.dashboard.sort_by_created || "By Created Time"}</option>
                                 <option value="date">{t.dashboard.sort_by_date || "By Bill Date"}</option>
@@ -165,7 +165,7 @@ export function DashboardActivity({ className, limit, showViewAll = false }: Das
                             <select
                                 value={projectFilter}
                                 onChange={(e) => setProjectFilter(e.target.value)}
-                                className="w-full px-2 py-1.5 bg-background/50 border border-white/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary h-8 appearance-none cursor-pointer hover:bg-white/5 transition-colors text-center"
+                                className="w-full px-2 py-1.5 bg-background/50 border border-border dark:border-white/10 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-primary h-8 appearance-none cursor-pointer hover:bg-muted/50 dark:hover:bg-white/5 transition-colors text-center"
                             >
                                 <option value="all">{t.dashboard.all_projects_label || "All Projects"}</option>
                                 {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -189,7 +189,7 @@ export function DashboardActivity({ className, limit, showViewAll = false }: Das
                                         <div
                                             key={`${item.type}-${item.id}`}
                                             onClick={() => handleItemClick(item)}
-                                            className={cn("flex items-center justify-between group transition-all p-2 rounded-xl hover:bg-white/5 cursor-pointer border border-transparent hover:border-white/5")}
+                                            className={cn("flex items-center justify-between group transition-all p-2 rounded-xl hover:bg-muted/60 dark:hover:bg-white/5 cursor-pointer border border-transparent hover:border-border dark:hover:border-white/5")}
                                         >
                                             <div className="flex items-center gap-3">
                                                 <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center border transition-colors shrink-0",
@@ -234,10 +234,10 @@ export function DashboardActivity({ className, limit, showViewAll = false }: Das
                 </div>
 
                 {showViewAll && (
-                    <div className="pt-2 border-t border-white/5 mt-auto">
+                    <div className="pt-2 border-t border-border dark:border-white/5 mt-auto">
                         <button
                             onClick={() => router.push('/activity')}
-                            className="w-full py-2 text-sm text-muted-foreground hover:text-primary hover:bg-white/5 rounded-lg transition-colors flex items-center justify-center gap-2"
+                            className="w-full py-2 text-sm text-muted-foreground hover:text-primary hover:bg-muted/50 dark:hover:bg-white/5 rounded-lg transition-colors flex items-center justify-center gap-2"
                         >
                             {t.dashboard.view_all_activity || "View All Activity"}
                         </button>

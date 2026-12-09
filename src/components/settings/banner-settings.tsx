@@ -132,7 +132,7 @@ export function BannerSettings() {
                                         <div
                                             ref={provided.innerRef}
                                             {...provided.draggableProps}
-                                            className="group bg-card/50 border border-white/5 rounded-xl p-3 flex gap-3 items-start overflow-hidden"
+                                            className="group bg-card/50 border border-border dark:border-white/5 rounded-xl p-3 flex gap-3 items-start overflow-hidden"
                                         >
                                             <div
                                                 {...provided.dragHandleProps}
@@ -142,7 +142,7 @@ export function BannerSettings() {
                                             </div>
 
                                             {/* Preview */}
-                                            <div className="relative w-32 h-20 shrink-0 rounded-lg overflow-hidden bg-muted border border-white/10">
+                                            <div className="relative w-32 h-20 shrink-0 rounded-lg overflow-hidden bg-muted border border-border dark:border-white/10">
                                                 {banner.url ? (
                                                     <Image src={banner.url} alt="Banner" fill sizes="128px" className="object-cover" />
                                                 ) : (
@@ -160,7 +160,7 @@ export function BannerSettings() {
                                                         value={banner.title || ""}
                                                         onChange={(e) => handleUpdate(banner.id, "title", e.target.value)}
                                                         placeholder="Banner Title"
-                                                        className="flex-1 min-w-0 bg-background/50 border border-white/10 rounded-lg px-3 py-1.5 text-sm font-bold focus:outline-none focus:ring-1 focus:ring-primary/50 truncate"
+                                                        className="flex-1 min-w-0 bg-background/50 border border-input dark:border-white/10 rounded-lg px-3 py-1.5 text-sm font-bold focus:outline-none focus:ring-1 focus:ring-primary/50 truncate"
                                                     />
                                                     <div className="flex items-center gap-2 shrink-0">
                                                         <label className="text-xs font-bold text-muted-foreground uppercase">Active</label>
@@ -177,7 +177,7 @@ export function BannerSettings() {
                                                     value={banner.description || ""}
                                                     onChange={(e) => handleUpdate(banner.id, "description", e.target.value)}
                                                     placeholder="Description (Optional)"
-                                                    className="w-full bg-background/50 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
+                                                    className="w-full bg-background/50 border border-input dark:border-white/10 rounded-lg px-3 py-1.5 text-xs text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
                                                 />
                                             </div>
 
@@ -198,7 +198,7 @@ export function BannerSettings() {
             </DragDropContext>
 
             {banners.length === 0 && (
-                <div className="text-center py-12 border-2 border-dashed border-white/10 rounded-xl bg-muted/5">
+                <div className="text-center py-12 border-2 border-dashed border-border dark:border-white/10 rounded-xl bg-muted/5">
                     <ImageIcon className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-20" />
                     <p className="text-sm text-muted-foreground font-medium">No banners yet.</p>
                 </div>

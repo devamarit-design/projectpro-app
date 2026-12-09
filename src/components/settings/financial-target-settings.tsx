@@ -64,7 +64,7 @@ export function FinancialTargetSettings() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Income Target */}
-                <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-4">
+                <div className="p-4 rounded-xl border border-border dark:border-white/10 bg-card/60 dark:bg-white/5 space-y-4">
                     <div className="flex items-center gap-3">
                         <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-500">
                             <TrendingUp className="w-5 h-5" />
@@ -78,7 +78,7 @@ export function FinancialTargetSettings() {
                     <div className="space-y-4">
                         <div className="space-y-2">
                             <label className="text-xs text-muted-foreground">Detailed Moods:</label>
-                            <div className="text-xs grid grid-cols-1 gap-1 pl-2 border-l-2 border-white/10">
+                            <div className="text-xs grid grid-cols-1 gap-1 pl-2 border-l-2 border-border dark:border-white/10">
                                 <div className="text-orange-400">Fighting: &lt; ฿{targets.incomeMin.toLocaleString()}</div>
                                 <div className="text-emerald-400">Comfortable: ฿{targets.incomeMin.toLocaleString()} - ฿{targets.incomeMax.toLocaleString()}</div>
                                 <div className="text-green-400">Wealthy: &gt; ฿{targets.incomeMax.toLocaleString()}</div>
@@ -94,7 +94,7 @@ export function FinancialTargetSettings() {
                                         type="number"
                                         value={targets.incomeMin}
                                         onChange={(e) => setTargets(prev => ({ ...prev, incomeMin: Number(e.target.value) }))}
-                                        className="w-full bg-black/20 border border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm"
+                                        className="w-full bg-background border border-input dark:bg-black/20 dark:border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm text-foreground"
                                     />
                                 </div>
                             </div>
@@ -106,7 +106,7 @@ export function FinancialTargetSettings() {
                                         type="number"
                                         value={targets.incomeMax}
                                         onChange={(e) => setTargets(prev => ({ ...prev, incomeMax: Number(e.target.value) }))}
-                                        className="w-full bg-black/20 border border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm"
+                                        className="w-full bg-background border border-input dark:bg-black/20 dark:border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm text-foreground"
                                     />
                                 </div>
                             </div>
@@ -115,7 +115,7 @@ export function FinancialTargetSettings() {
                 </div>
 
                 {/* Expense Limit */}
-                <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-4">
+                <div className="p-4 rounded-xl border border-border dark:border-white/10 bg-card/60 dark:bg-white/5 space-y-4">
                     <div className="flex items-center gap-3">
                         <div className="p-2 rounded-lg bg-red-500/20 text-red-500">
                             <TrendingDown className="w-5 h-5" />
@@ -129,7 +129,7 @@ export function FinancialTargetSettings() {
                     <div className="space-y-4">
                         <div className="space-y-2">
                             <label className="text-xs text-muted-foreground">Detailed Moods:</label>
-                            <div className="text-xs grid grid-cols-1 gap-1 pl-2 border-l-2 border-white/10">
+                            <div className="text-xs grid grid-cols-1 gap-1 pl-2 border-l-2 border-border dark:border-white/10">
                                 <div className="text-emerald-400">Rich: &lt; ฿{targets.expenseWarning.toLocaleString()}</div>
                                 <div className="text-orange-400">Tight: ฿{targets.expenseWarning.toLocaleString()} - ฿{targets.expenseLimit.toLocaleString()}</div>
                                 <div className="text-red-400">Broke: &gt; ฿{targets.expenseLimit.toLocaleString()}</div>
@@ -145,7 +145,7 @@ export function FinancialTargetSettings() {
                                         type="number"
                                         value={targets.expenseWarning}
                                         onChange={(e) => setTargets(prev => ({ ...prev, expenseWarning: Number(e.target.value) }))}
-                                        className="w-full bg-black/20 border border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm"
+                                        className="w-full bg-background border border-input dark:bg-black/20 dark:border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm text-foreground"
                                     />
                                 </div>
                             </div>
@@ -157,7 +157,7 @@ export function FinancialTargetSettings() {
                                         type="number"
                                         value={targets.expenseLimit}
                                         onChange={(e) => setTargets(prev => ({ ...prev, expenseLimit: Number(e.target.value) }))}
-                                        className="w-full bg-black/20 border border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm"
+                                        className="w-full bg-background border border-input dark:bg-black/20 dark:border-white/10 rounded-lg pl-6 pr-2 py-2 text-right font-mono text-sm text-foreground"
                                     />
                                 </div>
                             </div>

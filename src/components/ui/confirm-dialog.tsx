@@ -65,7 +65,7 @@ export function ConfirmDialog({
     }
 
     return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
             {/* Backdrop */}
             <div
                 className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in-0"
@@ -73,7 +73,7 @@ export function ConfirmDialog({
             />
 
             {/* Dialog */}
-            <div className="relative w-full max-w-sm bg-card border border-white/10 rounded-2xl shadow-2xl animate-in zoom-in-95 fade-in-0 duration-200">
+            <div className="relative w-full max-w-sm bg-card border border-border dark:border-white/10 rounded-2xl shadow-2xl animate-in zoom-in-95 fade-in-0 duration-200">
                 <div className="p-6 space-y-4">
                     {/* Icon & Title */}
                     <div className="flex items-start gap-4">
@@ -96,7 +96,7 @@ export function ConfirmDialog({
                     <div className="flex gap-3 justify-end pt-2">
                         <button
                             onClick={onClose}
-                            className="px-5 py-2.5 rounded-xl font-medium border border-white/10 hover:bg-muted/50 transition-colors"
+                            className="px-5 py-2.5 rounded-xl font-medium border border-border dark:border-white/10 hover:bg-muted/50 transition-colors"
                         >
                             {cancelText}
                         </button>
