@@ -182,6 +182,8 @@ export function AddVoucherDialog({
                 if (created) effectiveWorkerId = created.id
             } catch (err) {
                 console.error(err)
+                toast.error("ไม่สามารถเพิ่มรายชื่อช่างใหม่ได้ กรุณาลองใหม่อีกครั้ง")
+                return
             }
         }
 

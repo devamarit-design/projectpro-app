@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import SearchableCombobox from "@/components/ui/searchable-combobox"
 import Image from "next/image"
 import { authenticatedFetch } from "@/lib/authenticated-fetch"
+import { toast } from "sonner"
 
 interface AddTaskDialogProps {
     isOpen: boolean
@@ -60,8 +61,8 @@ export default function AddTaskDialog({ isOpen, onClose, defaultProjectId, defau
     }
 
     const handleAiSuggest = async () => {
-        if (!title) {
-            alert("Please enter a task title first")
+        if (!title.trim()) {
+            toast.error("กรุณากรอกชื่องานก่อนให้ AI แนะนำผู้รับผิดชอบ")
             return
         }
 
@@ -82,12 +83,19 @@ export default function AddTaskDialog({ isOpen, onClose, defaultProjectId, defau
             })
 
             const data = await response.json()
+            if (!response.ok) {
+                throw new Error(data?.error || "ไม่สามารถขอคำแนะนำจาก AI ได้")
+            }
             if (data.assigneeId) {
                 setAssignedTo([data.assigneeId])
                 setAiReason(data.reason)
+                toast.success("AI แนะนำผู้รับผิดชอบเรียบร้อยแล้ว")
+            } else {
+                toast.info("AI ไม่พบผู้รับผิดชอบที่เหมาะสมสำหรับงานนี้")
             }
         } catch (error) {
             console.error("AI Suggest fn error", error)
+            toast.error(error instanceof Error ? error.message : "ขอคำแนะนำจาก AI ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         } finally {
             setIsAiLoading(false)
         }
@@ -218,25 +226,17 @@ export default function AddTaskDialog({ isOpen, onClose, defaultProjectId, defau
         try {
             // 1. Handle Quick Add Project
             if (isQuickAddProject && newProjectName) {
-                // ... (Keep existing quick add project logic or minimal version)
-                // For brevity, assuming user must select or we skip strictly.
-                // Assuming addProject is optimistic and returns nothing, we skip strictly finding ID.
-                alert("Please create project in project list first for safety.") // Simplified for safety
+                toast.error("กรุณาสร้างโครงการจากหน้ารวมโครงการก่อนเพื่อความปลอดภัยของข้อมูล")
                 setIsUploading(false)
                 return
             } else if (!selectedProjectId && !taskToEdit) {
                 // Validate Project Selection
                 if (projectRef.current) {
                     projectRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    // Try to focus the combobox trigger
                     const trigger = projectRef.current.querySelector('button[role="combobox"], input') as HTMLElement
                     if (trigger) trigger.focus()
-
-                    // Shake effect or highlight could be added here, but scroll+focus is good start
-                    // Using a small timeout to ensure scroll happens before alert if we use alert
-                    // Or preferably use toast/alert
-                    alert(t.tasks.dialog.select_project || "Please select a project")
                 }
+                toast.error(t.tasks.dialog.select_project || "กรุณาเลือกโครงการ")
                 setIsUploading(false)
                 return
             }
@@ -299,13 +299,15 @@ export default function AddTaskDialog({ isOpen, onClose, defaultProjectId, defau
                 console.log("[AddTaskDialog] 🚀 Calling addTask/updateTask...", commonData)
 
                 if (taskToEdit) {
-                    updateTask(taskToEdit.id, {
+                    await updateTask(taskToEdit.id, {
                         ...commonData,
                         projectId: finalProjectId || taskToEdit.projectId,
                     })
+                    toast.success("บันทึกการแก้ไขงานเรียบร้อยแล้ว")
                 } else {
                     const result = await addTask(finalProjectId, commonData)
                     console.log("[AddTaskDialog] ✅ addTask returned:", result)
+                    toast.success("เพิ่มงานใหม่เรียบร้อยแล้ว")
                 }
             }
 
@@ -314,7 +316,7 @@ export default function AddTaskDialog({ isOpen, onClose, defaultProjectId, defau
 
         } catch (error) {
             console.error("Error submitting task:", error)
-            alert("Failed to save task. Please try again. " + (error instanceof Error ? error.message : "Unknown error"))
+            toast.error("บันทึกงานไม่สำเร็จ: " + (error instanceof Error ? error.message : "เกิดข้อผิดพลาด"))
         } finally {
             setIsUploading(false)
         }

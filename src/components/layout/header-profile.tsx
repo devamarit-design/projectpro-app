@@ -12,22 +12,30 @@ import {
     Check,
     Building2,
     Briefcase,
-    UserPlus
+    UserPlus,
+    Loader2,
+    X
 } from "lucide-react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { useOrganization } from "@/context/organization-context"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import Image from "next/image"
 
 import { createPortal } from "react-dom"
 
 export function HeaderProfile() {
-    const { currentUser, setCurrentUser, teams, currentTeam, switchTeam, addTeam } = useProjects()
+    const { currentUser, setCurrentUser, teams, currentTeam, switchTeam, addTeam, logout } = useProjects()
     const { joinOrganizationByCode } = useOrganization()
     const { t } = useTranslation()
     const [isOpen, setIsOpen] = React.useState(false)
     const [isJoining, setIsJoining] = React.useState(false)
+    const [isCreatingTeam, setIsCreatingTeam] = React.useState(false)
+    const [showCreateTeamModal, setShowCreateTeamModal] = React.useState(false)
+    const [newTeamName, setNewTeamName] = React.useState("")
+    const [showJoinTeamModal, setShowJoinTeamModal] = React.useState(false)
+    const [inviteCode, setInviteCode] = React.useState("")
     const dropdownRef = React.useRef<HTMLDivElement>(null)
     const buttonRef = React.useRef<HTMLButtonElement>(null)
     const [position, setPosition] = React.useState({ top: 0, right: 0 })
@@ -63,17 +71,45 @@ export function HeaderProfile() {
 
     if (!currentUser) return null
 
-    const { logout } = useProjects()
-    // ...
     const handleLogoutConfirm = async () => {
         await logout()
         window.location.href = "/login"
     }
 
-    const handleCreateTeam = () => {
-        const name = window.prompt("Enter new team name:")
-        if (name) {
-            addTeam(name)
+    const handleCreateTeamSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const trimmed = newTeamName.trim()
+        if (!trimmed || isCreatingTeam) return
+        setIsCreatingTeam(true)
+        try {
+            await addTeam(trimmed)
+            toast.success(`สร้างทีม "${trimmed}" เรียบร้อยแล้ว`)
+            setNewTeamName("")
+            setShowCreateTeamModal(false)
+        } catch (err: any) {
+            console.error("Failed to create team:", err)
+            toast.error(err?.message || "สร้างทีมไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+        } finally {
+            setIsCreatingTeam(false)
+        }
+    }
+
+    const handleJoinTeamSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const trimmed = inviteCode.trim()
+        if (!trimmed || isJoining) return
+        setIsJoining(true)
+        try {
+            const teamName = await joinOrganizationByCode(trimmed)
+            toast.success(`เข้าร่วมทีม "${teamName}" สำเร็จ!`)
+            setInviteCode("")
+            setShowJoinTeamModal(false)
+            setTimeout(() => window.location.reload(), 600)
+        } catch (err: any) {
+            console.error("Failed to join team:", err)
+            toast.error(err?.message || "ไม่สามารถเข้าร่วมทีมได้ กรุณาตรวจสอบรหัสและลองใหม่อีกครั้ง")
+        } finally {
+            setIsJoining(false)
         }
     }
 
@@ -155,28 +191,21 @@ export function HeaderProfile() {
                 </div>
 
                 <button
-                    onClick={handleCreateTeam}
+                    onClick={() => {
+                        setIsOpen(false)
+                        setNewTeamName("")
+                        setShowCreateTeamModal(true)
+                    }}
                     className="w-full px-4 py-2 flex items-center gap-2 text-xs font-medium text-primary hover:bg-primary/5 transition-colors"
                 >
                     <Plus className="w-3 h-3" />
                     Create New Team
                 </button>
                 <button
-                    onClick={async () => {
-                        const code = window.prompt("Enter Team Code or Invite Code:")
-                        if (code && code.trim()) {
-                            setIsJoining(true)
-                            try {
-                                const teamName = await joinOrganizationByCode(code.trim())
-                                alert(`Successfully joined team: ${teamName}`)
-                                window.location.reload() // Reload to refresh team list
-                            } catch (e: any) {
-                                alert(e.message || "Failed to join team. Please check the code and try again.")
-                            } finally {
-                                setIsJoining(false)
-                            }
-                        }
+                    onClick={() => {
                         setIsOpen(false)
+                        setInviteCode("")
+                        setShowJoinTeamModal(true)
                     }}
                     disabled={isJoining}
                     className="w-full px-4 py-2 flex items-center gap-2 text-xs font-medium text-muted-foreground hover:bg-muted/50 transition-colors disabled:opacity-50"
@@ -250,6 +279,120 @@ export function HeaderProfile() {
                 <ChevronDown className={cn("w-4 h-4 text-muted-foreground transition-transform duration-200", isOpen && "rotate-180")} />
             </button>
             {isOpen && typeof document !== 'undefined' && createPortal(DropdownContent, document.body)}
+
+            {/* Create Team Modal */}
+            {showCreateTeamModal && typeof document !== 'undefined' && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+                    <div
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in-0"
+                        onClick={() => !isCreatingTeam && setShowCreateTeamModal(false)}
+                    />
+                    <form
+                        onSubmit={handleCreateTeamSubmit}
+                        className="relative w-full max-w-sm bg-card border border-border rounded-2xl shadow-2xl p-6 space-y-4 animate-in zoom-in-95 fade-in-0 duration-200"
+                    >
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-lg font-bold">สร้างทีมใหม่</h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowCreateTeamModal(false)}
+                                disabled={isCreatingTeam}
+                                className="p-1.5 rounded-full hover:bg-muted/50 transition-colors"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-muted-foreground">ชื่อทีม</label>
+                            <input
+                                type="text"
+                                autoFocus
+                                required
+                                value={newTeamName}
+                                onChange={(e) => setNewTeamName(e.target.value)}
+                                placeholder="เช่น Hipsloth Studio"
+                                className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                        </div>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowCreateTeamModal(false)}
+                                disabled={isCreatingTeam}
+                                className="px-4 py-2 rounded-xl text-sm font-medium border border-border hover:bg-muted/50 transition-colors"
+                            >
+                                ยกเลิก
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isCreatingTeam || !newTeamName.trim()}
+                                className="px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
+                            >
+                                {isCreatingTeam && <Loader2 className="w-4 h-4 animate-spin" />}
+                                สร้างทีม
+                            </button>
+                        </div>
+                    </form>
+                </div>,
+                document.body
+            )}
+
+            {/* Join Team Modal */}
+            {showJoinTeamModal && typeof document !== 'undefined' && createPortal(
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+                    <div
+                        className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in-0"
+                        onClick={() => !isJoining && setShowJoinTeamModal(false)}
+                    />
+                    <form
+                        onSubmit={handleJoinTeamSubmit}
+                        className="relative w-full max-w-sm bg-card border border-border rounded-2xl shadow-2xl p-6 space-y-4 animate-in zoom-in-95 fade-in-0 duration-200"
+                    >
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-lg font-bold">เข้าร่วมทีม</h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowJoinTeamModal(false)}
+                                disabled={isJoining}
+                                className="p-1.5 rounded-full hover:bg-muted/50 transition-colors"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-semibold text-muted-foreground">รหัสทีม หรือ รหัสคำเชิญ (Team / Invite Code)</label>
+                            <input
+                                type="text"
+                                autoFocus
+                                required
+                                value={inviteCode}
+                                onChange={(e) => setInviteCode(e.target.value)}
+                                placeholder="กรอกรหัสคำเชิญ..."
+                                className="w-full h-11 px-3.5 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                        </div>
+                        <div className="flex justify-end gap-2 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowJoinTeamModal(false)}
+                                disabled={isJoining}
+                                className="px-4 py-2 rounded-xl text-sm font-medium border border-border hover:bg-muted/50 transition-colors"
+                            >
+                                ยกเลิก
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isJoining || !inviteCode.trim()}
+                                className="px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
+                            >
+                                {isJoining && <Loader2 className="w-4 h-4 animate-spin" />}
+                                เข้าร่วมทีม
+                            </button>
+                        </div>
+                    </form>
+                </div>,
+                document.body
+            )}
         </>
     )
 }

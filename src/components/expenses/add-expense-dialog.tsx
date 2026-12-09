@@ -571,6 +571,7 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
                             if (!finalThumbnailUrl) finalThumbnailUrl = thumbnailUrl
                         } catch (err) {
                             console.error("Failed to upload receipt file:", err)
+                            toast.warning(`อัปโหลดรูปใบเสร็จ "${file.name}" ไม่สำเร็จ รายการจะถูกบันทึกโดยไม่มีรูปนี้`)
                         }
                     }
                 } else if (receiptFile) {
@@ -590,6 +591,7 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
                         finalThumbnailUrl = thumbnailUrl
                     } catch (err) {
                         console.error("Failed to convert base64 to file", err)
+                        toast.warning("อัปโหลดรูปใบเสร็จไม่สำเร็จ รายการจะถูกบันทึกโดยไม่มีรูปแนบ")
                     }
                 } else if (finalReceiptUrls.length === 0 && receiptImage && !receiptImage.startsWith('data:image')) {
                     // Pre-existing remote URL

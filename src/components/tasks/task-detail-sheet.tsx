@@ -6,6 +6,7 @@ import { X, Calendar, User, Tag, Trash2, Clock, CheckCircle2, Layout, AlignLeft,
 import { useProjects, Priority, TaskStatus, ProjectTask } from "@/context/project-context"
 import { cn } from "@/lib/utils"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import Image from "next/image"
 
 interface TaskDetailSheetProps {
@@ -32,6 +33,7 @@ export default function TaskDetailSheet({ taskId, onClose }: TaskDetailSheetProp
     }, [projects, tasks, archivedTasks, taskId])
 
     const [showArchiveConfirm, setShowArchiveConfirm] = React.useState(false)
+    const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
     const [isSaving, setIsSaving] = React.useState(false)
 
     const [mounted, setMounted] = React.useState(false)
@@ -91,10 +93,14 @@ export default function TaskDetailSheet({ taskId, onClose }: TaskDetailSheetProp
 
     const { task, projectId, projectName } = taskData
 
-    const handleDelete = () => {
-        if (confirm("Are you sure you want to delete this task?")) {
-            deleteTask(taskId)
+    const handleDeleteConfirm = async () => {
+        try {
+            await deleteTask(taskId)
+            toast.success("ลบงานเรียบร้อยแล้ว")
             onClose()
+        } catch (error) {
+            console.error("Failed to delete task:", error)
+            toast.error("ลบงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         }
     }
 
@@ -108,10 +114,14 @@ export default function TaskDetailSheet({ taskId, onClose }: TaskDetailSheetProp
     }
 
     const handleSave = async () => {
+        if (!localTask.title.trim()) {
+            toast.error("กรุณากรอกชื่องาน")
+            return
+        }
         setIsSaving(true)
         try {
             const updates: Partial<ProjectTask> = {
-                title: localTask.title,
+                title: localTask.title.trim(),
                 description: localTask.description,
                 status: localTask.status,
                 priority: localTask.priority as any,
@@ -126,11 +136,12 @@ export default function TaskDetailSheet({ taskId, onClose }: TaskDetailSheetProp
             }
 
             await updateTask(task.id, updates)
+            toast.success("บันทึกการแก้ไขงานเรียบร้อยแล้ว")
             setIsSaving(false)
             onClose() // Close after save for better workflow
         } catch (error) {
             console.error("Failed to save task:", error)
-            alert("Failed to save. Please try again.")
+            toast.error("บันทึกการแก้ไขไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
             setIsSaving(false)
         }
     }
@@ -162,6 +173,16 @@ export default function TaskDetailSheet({ taskId, onClose }: TaskDetailSheetProp
                 confirmText={isArchived ? "Restore" : "Archive"}
                 cancelText="ยกเลิก"
                 variant={isArchived ? "success" : "warning"}
+            />
+            <ConfirmDialog
+                isOpen={showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(false)}
+                onConfirm={handleDeleteConfirm}
+                title="ลบงาน"
+                message={`คุณแน่ใจหรือไม่ว่าต้องการลบงาน "${task.title}"? การดำเนินการนี้ไม่สามารถย้อนกลับได้`}
+                confirmText="ลบงาน"
+                cancelText="ยกเลิก"
+                variant="danger"
             />
             <div className="fixed inset-0 z-[100] flex justify-end font-sans">
                 <div
@@ -195,8 +216,9 @@ export default function TaskDetailSheet({ taskId, onClose }: TaskDetailSheetProp
                                 </button>
                             )}
                             <button
-                                onClick={handleDelete}
+                                onClick={() => setShowDeleteConfirm(true)}
                                 className="p-2 text-red-500 hover:bg-red-500/10 rounded-full transition-all"
+                                title="Delete Task"
                             >
                                 <Trash2 className="w-5 h-5" />
                             </button>

@@ -8,6 +8,7 @@ import { hasPermission } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { uploadWithThumbnail, compressReceiptImage } from "@/lib/upload"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { toast } from "sonner"
 import Image from "next/image"
 
 interface ExpenseDetailSheetProps {
@@ -51,6 +52,7 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
     const [isUploading, setIsUploading] = React.useState(false)
     const [uploadStatus, setUploadStatus] = React.useState<string>("")
     const [showArchiveConfirm, setShowArchiveConfirm] = React.useState(false)
+    const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false)
     const [showRecurringDateModal, setShowRecurringDateModal] = React.useState(false)
     const [isImageOpen, setIsImageOpen] = React.useState(false)
     const editFileInputRef = React.useRef<HTMLInputElement>(null)
@@ -69,10 +71,14 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
 
     if (!expenseId || !expense || !mounted || typeof document === "undefined") return null
 
-    const handleDelete = () => {
-        if (confirm("Are you sure you want to delete this expense?")) {
-            deleteExpense(expenseId)
+    const handleDeleteConfirm = async () => {
+        try {
+            await deleteExpense(expenseId)
+            toast.success("ลบรายจ่ายเรียบร้อยแล้ว")
             onClose()
+        } catch (error) {
+            console.error("Failed to delete expense:", error)
+            toast.error("ลบรายจ่ายไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         }
     }
 
@@ -112,6 +118,7 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
             setNewImagePreviews(prev => [...prev, ...previews])
         } catch (err) {
             console.error("Image upload compression failed:", err)
+            toast.error("ย่อขนาดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         } finally {
             setUploadStatus("")
             if (editFileInputRef.current) {
@@ -260,9 +267,10 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
             setIsEditing(false)
             setNewImageFiles([])
             setNewImagePreviews([])
+            toast.success("บันทึกการแก้ไขรายจ่ายสำเร็จ")
         } catch (error) {
             console.error("Failed to update expense", error)
-            alert("Failed to update expense. Please check your connection or try a smaller image.")
+            toast.error("บันทึกการแก้ไขไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อหรือลองใช้รูปภาพที่มีขนาดเล็กลง")
         } finally {
             setIsUploading(false)
         }
@@ -322,6 +330,17 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
                 confirmText={isArchived ? "Restore" : "Archive"}
                 cancelText="ยกเลิก"
                 variant={isArchived ? "success" : "warning"}
+            />
+
+            <ConfirmDialog
+                isOpen={showDeleteConfirm}
+                onClose={() => setShowDeleteConfirm(false)}
+                onConfirm={handleDeleteConfirm}
+                title="ลบรายจ่าย"
+                message={`คุณแน่ใจหรือไม่ว่าต้องการลบรายจ่าย "${expense.title}"? การดำเนินการนี้ไม่สามารถย้อนกลับได้`}
+                confirmText="ลบรายจ่าย"
+                cancelText="ยกเลิก"
+                variant="danger"
             />
 
             {showRecurringDateModal && (
@@ -432,7 +451,7 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
                                         </button>
                                     )}
                                     <button
-                                        onClick={handleDelete}
+                                        onClick={() => setShowDeleteConfirm(true)}
                                         className="p-2 rounded-full text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
                                         title="Delete Expense"
                                     >
@@ -684,7 +703,16 @@ export default function ExpenseDetailSheet({ expenseId, onClose }: ExpenseDetail
                                     {!isEditing && expense.isRecurring && !expense.recurringSourceId && (
                                         <button
                                             type="button"
-                                            onClick={() => updateExpense(expense.id, { recurringActive: expense.recurringActive === false })}
+                                            onClick={async () => {
+                                                const nextActive = expense.recurringActive === false
+                                                try {
+                                                    await updateExpense(expense.id, { recurringActive: nextActive })
+                                                    toast.success(nextActive ? "เปิดการลงซ้ำอัตโนมัติแล้ว" : "หยุดการลงซ้ำชั่วคราวแล้ว")
+                                                } catch (err) {
+                                                    console.error("Failed to toggle recurring expense:", err)
+                                                    toast.error("อัปเดตสถานะรายการประจำไม่สำเร็จ")
+                                                }
+                                            }}
                                             className={cn(
                                                 "px-2.5 py-1 rounded-full text-[10px] font-bold border transition-colors cursor-pointer",
                                                 expense.recurringActive !== false

@@ -14,6 +14,7 @@ import { getSmartProjectCover } from "@/lib/project-covers"
 import { getProjectTheme, isCustomUploadedPhoto } from "@/lib/project-themes"
 import { ProjectCoverGraphic } from "@/components/projects/project-cover-graphic"
 import { CoverPresetPicker } from "@/components/projects/cover-preset-picker"
+import { toast } from "sonner"
 
 interface AddProjectDialogProps {
     isOpen: boolean
@@ -36,6 +37,7 @@ export default function AddProjectDialog({ isOpen, onClose, onSuccess }: AddProj
     const [coverImage, setCoverImage] = React.useState<string>("")
     // Cover image state & smart recommendation
     const [isUploading, setIsUploading] = React.useState(false)
+    const [isSubmitting, setIsSubmitting] = React.useState(false)
     const fileInputRef = React.useRef<HTMLInputElement>(null)
     const [showCoverPicker, setShowCoverPicker] = React.useState(false)
     const activeTheme = React.useMemo(() => {
@@ -93,13 +95,13 @@ export default function AddProjectDialog({ isOpen, onClose, onSuccess }: AddProj
 
         // Validate file type
         if (!file.type.startsWith("image/")) {
-            alert("Please select an image file")
+            toast.error("กรุณาเลือกไฟล์รูปภาพเท่านั้น")
             return
         }
 
         // Validate file size (max 10MB)
         if (file.size > 10 * 1024 * 1024) {
-            alert("Image size must be less than 10MB")
+            toast.error("ขนาดรูปภาพต้องไม่เกิน 10MB")
             return
         }
 
@@ -108,45 +110,64 @@ export default function AddProjectDialog({ isOpen, onClose, onSuccess }: AddProj
             if (!currentOrg?.id) throw new Error("Organization not found")
             const url = await uploadImage(file, `organizations/${currentOrg.id}/projects/covers`)
             setCoverImage(url)
+            toast.success("อัปโหลดรูปภาพหน้าปกเรียบร้อย")
         } catch (error) {
             console.error("Upload failed:", error)
-            alert("Failed to upload image. Please try again.")
+            toast.error("อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
         } finally {
             setIsUploading(false)
         }
     }
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!name) return
+        if (isSubmitting) return
+        const trimmedName = name.trim()
+        if (!trimmedName) {
+            toast.error("กรุณากรอกชื่อโครงการ")
+            return
+        }
+        if (startDate && endDate && endDate < startDate) {
+            toast.error("วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น")
+            return
+        }
 
         const activePreset = presetGroups.find(g => g.id === selectedPresetId)
         const initialSubProjects = applyPreset && activePreset
             ? createSubProjectsFromPreset(activePreset.items)
             : []
 
-        addProject({
-            name,
-            customer: customer || "Walk-in Customer",
-            location: location || "Bangkok",
-            status: "Planning",
-            progress: 0,
-            budget: budget ? `฿${parseInt(budget).toLocaleString()}` : "฿0",
-            income: "฿0",
-            expenses: "฿0",
-            startDate: startDate || new Date().toISOString().split('T')[0],
-            endDate: endDate || new Date().toISOString().split('T')[0],
-            image: coverImage || `theme:${activeTheme.id}`,
-            description: "Quick added project",
-            subProjects: initialSubProjects
-        })
+        setIsSubmitting(true)
+        try {
+            await addProject({
+                name: trimmedName,
+                customer: customer || "Walk-in Customer",
+                location: location || "Bangkok",
+                status: "Planning",
+                progress: 0,
+                budget: budget ? `฿${parseInt(budget, 10).toLocaleString()}` : "฿0",
+                income: "฿0",
+                expenses: "฿0",
+                startDate: startDate || new Date().toISOString().split('T')[0],
+                endDate: endDate || new Date().toISOString().split('T')[0],
+                image: coverImage || `theme:${activeTheme.id}`,
+                description: "Quick added project",
+                subProjects: initialSubProjects
+            })
 
-        if (onSuccess) {
-            setTimeout(() => {
-                onSuccess("")
-            }, 100)
+            toast.success(`สร้างโครงการ "${trimmedName}" สำเร็จ`)
+            if (onSuccess) {
+                setTimeout(() => {
+                    onSuccess("")
+                }, 100)
+            }
+            onClose()
+        } catch (error) {
+            console.error("Failed to create project:", error)
+            toast.error("สร้างโครงการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง")
+        } finally {
+            setIsSubmitting(false)
         }
-        onClose()
     }
 
     return (
@@ -425,10 +446,10 @@ export default function AddProjectDialog({ isOpen, onClose, onSuccess }: AddProj
                     <button
                         type="submit"
                         form="project-form"
-                        disabled={isUploading}
+                        disabled={isUploading || isSubmitting}
                         className="flex-1 py-3 bg-primary text-primary-foreground rounded-xl font-bold uppercase tracking-wider shadow-lg shadow-primary/20 hover:opacity-90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                     >
-                        <Check className="w-4 h-4" /> {t.dialogs.add_project.save}
+                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} {t.dialogs.add_project.save}
                     </button>
                 </div>
             </div>
