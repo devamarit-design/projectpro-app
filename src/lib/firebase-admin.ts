@@ -9,21 +9,26 @@ import { getAuth } from "firebase-admin/auth";
 // For this implementation, we'll try to use standard environment variables or default credentials.
 // If you are using Vercel, you should set FIREBASE_SERVICE_ACCOUNT_KEY env var with the JSON content.
 
+export const firebaseProjectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "projectpro-app-76535";
+
+let initializedWithCert = false;
+
 function getFirebaseAdminApp(): App {
     const apps = getApps();
     if (apps.length > 0) {
+        initializedWithCert = Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
         return apps[0]!;
     }
 
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "projectpro-app-76535";
     const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
 
     if (serviceAccountKey) {
         try {
             const serviceAccount = JSON.parse(serviceAccountKey);
+            initializedWithCert = true;
             return initializeApp({
                 credential: cert(serviceAccount),
-                projectId: serviceAccount.project_id || projectId,
+                projectId: serviceAccount.project_id || firebaseProjectId,
             });
         } catch (error) {
             console.error("Error parsing FIREBASE_SERVICE_ACCOUNT_KEY:", error);
@@ -33,10 +38,11 @@ function getFirebaseAdminApp(): App {
 
     // Fallback: Always provide projectId so verifyIdToken can verify Google JWT tokens on Vercel
     return initializeApp({
-        projectId,
+        projectId: firebaseProjectId,
     });
 }
 
+export const hasAdminCredentials = initializedWithCert;
 export const adminApp = getFirebaseAdminApp();
 export const adminAuth = getAuth(adminApp);
 

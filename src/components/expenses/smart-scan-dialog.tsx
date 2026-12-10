@@ -1,7 +1,7 @@
 import { useProjects, ExpenseItem } from "@/context/project-context"
 import { useState, useEffect } from "react"
 import { Camera, Upload, Loader2, CheckCircle, Save } from "lucide-react"
-import { uploadWithThumbnail } from "@/lib/upload"
+import { uploadWithThumbnail, compressReceiptToDataUrl, requestReceiptScan } from "@/lib/upload"
 import { useOrganization } from "@/context/organization-context"
 import { toast } from "sonner"
 import Image from "next/image"
@@ -46,33 +46,20 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
 
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
-        if (file) {
-            let fileToProcess = file
+        if (!file) return
 
-            // Compress immediately if > 1MB
-            if (file.size > 1024 * 1024) {
-                try {
-                    const { default: imageCompression } = await import('browser-image-compression')
-                    const options = {
-                        maxSizeMB: 0.6,
-                        maxWidthOrHeight: 1280,
-                        useWebWorker: true,
-                        fileType: 'image/jpeg'
-                    }
-                    const compressedFile = await imageCompression(file, options)
-                    fileToProcess = new File([compressedFile], file.name, { type: file.type })
-                } catch (err) {
-                    console.warn("Immediate compression failed:", err)
-                }
-            }
-
-            setSelectedFile(fileToProcess)
-            // Use FileReader to get Base64 string for persistence
+        setSelectedFile(file)
+        try {
+            // Compress via reliable canvas pipeline (no WebWorker dependency) so mobile uploads stay small & fast
+            const compactDataUrl = await compressReceiptToDataUrl(file, 1400, 0.78)
+            setPreviewUrl(compactDataUrl)
+        } catch (err) {
+            console.warn("Canvas receipt compression failed, falling back to FileReader:", err)
             const reader = new FileReader()
             reader.onloadend = () => {
                 setPreviewUrl(reader.result as string)
             }
-            reader.readAsDataURL(fileToProcess)
+            reader.readAsDataURL(file)
         }
     }
 
@@ -82,31 +69,12 @@ export function SmartScanDialog({ isOpen, onClose, onScanComplete, autoSave = fa
         setScanning(true)
 
         try {
-            // imageToAnalyze is already compressed if it was large
-            const imageToAnalyze = previewUrl
-            const token = await auth.currentUser?.getIdToken(true)
             const orgId = currentOrg?.id || "default"
-            if (!token) throw new Error("กรุณาเข้าสู่ระบบใหม่อีกครั้ง (Authentication required)")
-
-            const response = await fetch("/api/scan-receipt", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    image: imageToAnalyze,
-                    orgId: orgId
-                })
-            })
-
-            const result = await response.json()
-
-            if (!response.ok || !result.success) {
-                throw new Error(result.error || "Failed to analyze receipt")
-            }
-
-            const data = result.data
+            const data = await requestReceiptScan(
+                previewUrl,
+                orgId,
+                (forceRefresh) => auth.currentUser ? auth.currentUser.getIdToken(Boolean(forceRefresh)) : Promise.resolve(undefined)
+            )
 
             // Map API response to internal state
             const extractedItems: ExpenseItem[] = Array.isArray(data.items)

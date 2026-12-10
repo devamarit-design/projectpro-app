@@ -8,7 +8,7 @@ import { getNextRecurringDate } from "@/lib/recurring-expenses"
 import { SmartScanDialog } from "@/components/expenses/smart-scan-dialog"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-import { uploadWithThumbnail, compressReceiptImage } from "@/lib/upload"
+import { uploadWithThumbnail, compressReceiptImage, requestReceiptScan } from "@/lib/upload"
 import SearchableCombobox from "@/components/ui/searchable-combobox"
 import { useOrganization } from "@/context/organization-context"
 import { sendExpenseNotification } from "@/lib/functions-client"
@@ -444,28 +444,12 @@ export default function AddExpenseDialog({ isOpen, onClose, defaultProjectId, st
         const toastId = toast.loading("AI กำลังวิเคราะห์ใบเสร็จนี้... / Scanning receipt...")
 
         try {
-            const token = await auth.currentUser?.getIdToken(true)
             const orgId = currentOrg?.id || "default"
-            if (!token) throw new Error("Authentication required")
-
-            const response = await fetch("/api/scan-receipt", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    image: imageSrc,
-                    orgId: orgId
-                })
-            })
-
-            const result = await response.json()
-            if (!response.ok || !result.success) {
-                throw new Error(result.error || "Failed to scan receipt")
-            }
-
-            const data = result.data
+            const data = await requestReceiptScan(
+                imageSrc,
+                orgId,
+                (forceRefresh) => auth.currentUser ? auth.currentUser.getIdToken(Boolean(forceRefresh)) : Promise.resolve(undefined)
+            )
             if (data.merchant) setPayee(data.merchant)
             if (data.date) setDate(data.date)
             if (!title) setTitle(`Bill from ${data.merchant || "Merchant"}`)
