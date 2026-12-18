@@ -134,14 +134,12 @@ function AdminDashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="glass-card rounded-2xl p-6 border border-white/5 relative overflow-hidden group hover:border-white/10 transition-colors">
-            <div className="absolute -top-24 -left-24 w-64 h-64 bg-blue-500/5 rounded-full blur-[100px] pointer-events-none group-hover:bg-blue-500/10 transition-colors duration-700" />
             <div className="relative z-10">
               <CashFlowChart />
             </div>
           </div>
 
           <div className="glass-card rounded-2xl p-6 border border-white/5 relative overflow-hidden group hover:border-white/10 transition-colors">
-            <div className="absolute -top-24 -right-24 w-64 h-64 bg-purple-500/5 rounded-full blur-[100px] pointer-events-none group-hover:bg-purple-500/10 transition-colors duration-700" />
             <div className="relative z-10">
               <ProjectFinancialsChart />
             </div>
@@ -153,10 +151,14 @@ function AdminDashboard() {
 
       {/* 7. Personal Work Section */}
       <div className="pt-8 border-t border-white/5">
-        <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
-          {t.dashboard.my_work}
-          <span className="text-xs font-normal text-muted-foreground bg-muted/50 px-2.5 py-0.5 rounded-full border border-white/5">{t.dashboard.personal}</span>
-        </h2>
+        <div className="flex items-center gap-2.5 mb-6">
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            {t.dashboard.my_work}
+          </h2>
+          <span className="text-xs font-medium text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full border border-border/80">
+            {t.dashboard.personal}
+          </span>
+        </div>
         <UserDashboard hideHeader={true} />
       </div>
     </div>

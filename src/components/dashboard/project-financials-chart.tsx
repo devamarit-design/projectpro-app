@@ -108,10 +108,7 @@ export function ProjectFinancialsChart({ onSelectProject }: ProjectFinancialsCha
             </div>
 
             <div className="h-[320px] w-full relative group">
-                {/* Premium Background Effects */}
-                <div className="absolute inset-0 bg-gradient-to-tr from-purple-500/5 via-transparent to-blue-500/5 rounded-2xl pointer-events-none" />
                 <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, var(--foreground) 1px, transparent 0)', backgroundSize: '24px 24px' }} />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-primary/5 rounded-full blur-[100px] pointer-events-none" />
 
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart

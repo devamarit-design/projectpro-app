@@ -400,10 +400,6 @@ export function OrganizationCalendarSection() {
 
     return (
         <section className="w-full relative rounded-3xl border border-border/80 bg-card/85 backdrop-blur-xl shadow-xl overflow-hidden transition-all">
-            {/* Ambient background glow accents */}
-            <div className="absolute -top-32 -left-32 w-80 h-80 bg-emerald-500/10 rounded-full blur-[100px] pointer-events-none" />
-            <div className="absolute -bottom-32 -right-32 w-80 h-80 bg-indigo-500/10 rounded-full blur-[100px] pointer-events-none" />
-
             <div className="relative z-10 p-5 sm:p-7 space-y-6">
                 {/* ─────────────────────────────────────────────────────────────
                     1. SECTION HEADER

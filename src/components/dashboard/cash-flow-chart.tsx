@@ -150,11 +150,7 @@ export function CashFlowChart({ projectId }: CashFlowChartProps) {
             </div>
 
             <div className="h-[320px] w-full relative group">
-                {/* Background Glow */}
-                <div className="absolute inset-0 bg-gradient-to-b from-blue-500/5 to-transparent rounded-2xl pointer-events-none" />
                 <div className="absolute inset-0 opacity-[0.03] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, var(--foreground) 1px, transparent 0)', backgroundSize: '24px 24px' }} />
-                <div className="absolute -top-20 -right-20 w-44 h-44 bg-blue-500/10 rounded-full blur-[70px] pointer-events-none" />
-                <div className="absolute -bottom-20 -left-20 w-44 h-44 bg-emerald-500/10 rounded-full blur-[70px] pointer-events-none" />
 
                 <ResponsiveContainer width="100%" height="100%">
                     <ComposedChart data={data} barGap={6}>

@@ -216,10 +216,15 @@
 }
 
 :root[data-theme-gradient] .text-primary {
-  background: var(--primary-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: currentColor !important;
+  color: var(--primary);
+}
+
+html.dark[data-theme-gradient] .text-primary {
+  color: color-mix(in srgb, var(--primary) 72%, #ffffff 28%);
 }
 
 :root[data-theme-gradient] .border-primary {
@@ -242,15 +247,6 @@
   z-index: 1 !important;
 }
 
-/* Specific fix for text-primary combined with border-primary (Selection circles) */
-:root[data-theme-gradient] .text-primary.border-primary {
-  background-image: var(--primary-gradient) !important;
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  /* respects inherited roundness from ::after */
-}
-
 /* Document Color Restoration: Keep solid colors in white/document containers */
 :root[data-theme-gradient] .bg-white .text-primary,
 :root[data-theme-gradient] .bg-white .bg-primary {
@@ -259,68 +255,25 @@
   color: inherit !important;
 }
 
-/* Global Neon Glow for Titles (Dark Mode) */
-html.dark[data-theme-gradient="true"] h1:not([class*="bg-gradient"] *):not(.bg-white *),
-html.dark[data-theme-gradient="true"] h2:not(.text-muted-foreground):not([class*="bg-gradient"] *):not(.bg-white *),
-html.dark[data-theme-gradient="true"] .neon-glow-title {
-  text-transform: uppercase !important;
-  letter-spacing: 0.05em !important;
-
-  /* Pure Gradient Text */
-  background: var(--primary-gradient);
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  color: transparent !important;
-
-  /* Subtle Colored Neon Aura */
-  filter:
-    drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 60%, transparent)) drop-shadow(0 0 10px color-mix(in srgb, var(--primary) 40%, transparent)) drop-shadow(0 0 20px color-mix(in srgb, var(--primary) 20%, transparent)) !important;
-
-  transition: all 0.3s ease;
-  display: inline-block;
-}
-
-/* Light Mode: Clean High-Contrast Typography for Headings (No Blurry Neon Dropshadow) */
-html:not(.dark)[data-theme-gradient="true"] h1:not([class*="bg-gradient"] *):not(.bg-white *),
-html:not(.dark)[data-theme-gradient="true"] h2:not(.text-muted-foreground):not([class*="bg-gradient"] *):not(.bg-white *),
-html:not(.dark)[data-theme-gradient="true"] .neon-glow-title {
-  background: var(--primary-gradient);
-  -webkit-background-clip: text !important;
-  background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  color: transparent !important;
+/* Clean, High-Contrast Headings (No Neon Glow or Forced Uppercase) */
+html[data-theme-gradient="true"] h1:not([class*="bg-gradient"] *):not(.bg-white *),
+html[data-theme-gradient="true"] h2:not(.text-muted-foreground):not([class*="bg-gradient"] *):not(.bg-white *) {
+  text-transform: none;
   filter: none !important;
-  letter-spacing: normal !important;
-  transition: all 0.2s ease;
-  display: inline-block;
-}
-
-/* Fix: Prevent neon glow from applying to icons/images inside titles */
-html[data-theme-gradient="true"] h1 svg,
-html[data-theme-gradient="true"] h1 img,
-html[data-theme-gradient="true"] h1 [class*="icon"],
-html[data-theme-gradient="true"] h2 svg,
-html[data-theme-gradient="true"] h2 img,
-html[data-theme-gradient="true"] h2 [class*="icon"],
-html[data-theme-gradient="true"] .neon-glow-title svg,
-html[data-theme-gradient="true"] .neon-glow-title img,
-html[data-theme-gradient="true"] .neon-glow-title [class*="icon"] {
-  filter: none !important;
-  -webkit-filter: none !important;
   text-shadow: none !important;
-  -webkit-text-fill-color: initial !important;
 }
 
-/* Borderless Neon Cards & Containers (Dark Mode Only) */
+html[data-theme-gradient="true"] .neon-glow-title {
+  color: var(--foreground);
+  filter: none !important;
+  text-shadow: none !important;
+}
+
+/* Crisp Refined Cards & Containers (Dark Mode) */
 html.dark[data-theme-gradient="true"] .bg-card,
 html.dark[data-theme-gradient="true"] .glass-card {
-  border: none !important;
-  /* Remove all borders in dark mode for soft ambient neon glow */
-  box-shadow:
-    0 0 15px color-mix(in srgb, var(--primary) 15%, transparent),
-    0 0 30px color-mix(in srgb, var(--primary) 5%, transparent),
-    inset 0 0 20px rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, var(--primary) 10%) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
 }
 
 /* Light Mode: Keep Crisp Structured Borders & Natural Shadows */
@@ -330,44 +283,31 @@ html:not(.dark)[data-theme-gradient="true"] .glass-card {
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05) !important;
 }
 
-/* Modern High-End Neon Buttons & Primary Actions (Zero Boundary Clipping) */
+/* Clean Primary Buttons (Subtle Depth, No Neon Bloom) */
 html[data-theme-gradient="true"] .bg-primary,
 html[data-theme-gradient="true"] .neon-glow-btn {
   background: var(--primary-gradient) !important;
-  background-size: 200% 100% !important;
-  border: none !important;
+  background-size: 100% 100% !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
   color: #fff !important;
-  font-weight: 800 !important;
-
-  /* Refined ambient glow with subtle top specular glass sheen */
-  box-shadow:
-    0 2px 8px -1px color-mix(in srgb, var(--primary) 40%, transparent),
-    0 0 16px color-mix(in srgb, var(--primary) 25%, transparent),
-    inset 0 1px 1px 0 rgba(255, 255, 255, 0.35) !important;
-
-  text-shadow: 0 0 8px rgba(255, 255, 255, 0.3) !important;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+  text-shadow: none !important;
+  transition: opacity 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease !important;
 }
 
 html[data-theme-gradient="true"] .bg-primary:hover,
 html[data-theme-gradient="true"] .neon-glow-btn:hover {
-  background-position: 100% 0 !important;
-  /* Modern illumination glow without scaling or jumping off edges */
-  box-shadow:
-    0 0 22px color-mix(in srgb, var(--primary) 65%, transparent),
-    0 4px 18px rgba(0, 0, 0, 0.25),
-    inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.5) !important;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 22%, transparent) !important;
   transform: none !important;
-  filter: brightness(1.1) saturate(1.08);
+  filter: brightness(1.05);
 }
 
 html[data-theme-gradient="true"] .bg-primary:active,
 html[data-theme-gradient="true"] .neon-glow-btn:active {
-  transform: scale(0.97) !important;
-  filter: brightness(0.95);
-  box-shadow:
-    0 0 10px color-mix(in srgb, var(--primary) 50%, transparent),
-    inset 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+  transform: scale(0.98) !important;
+  filter: brightness(0.96);
+  box-shadow: none !important;
 }
 
 /* For elements that should have a transparent background but a gradient border (full box) */
@@ -465,13 +405,13 @@ html[data-theme-gradient="true"] .neon-glow-btn:active {
 
 :root[data-theme-glass] .text-primary {
   color: hsl(210 50% 40%) !important;
-  text-shadow: 0 0 15px rgba(100, 150, 200, 0.4), 0 0 5px rgba(100, 150, 200, 0.2) !important;
+  text-shadow: none !important;
 }
 
 .dark:root[data-theme-glass] .text-primary,
 :root[data-theme-glass].dark .text-primary {
   color: rgba(255, 255, 255, 0.95) !important;
-  text-shadow: 0 0 15px rgba(255, 255, 255, 0.4), 0 0 5px rgba(255, 255, 255, 0.2) !important;
+  text-shadow: none !important;
 }
 
 :root[data-theme-glass] .border-primary {
