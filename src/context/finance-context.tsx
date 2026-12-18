@@ -148,13 +148,17 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
 
     const allExpenseIdsRef = useRef<Set<string>>(new Set())
     const processedRecurringRef = useRef<Set<string>>(new Set())
+    const [hasLoadedExpenses, setHasLoadedExpenses] = useState(false)
+    const processedStandaloneSyncRef = useRef<Set<string>>(new Set())
 
     // Listeners
     useEffect(() => {
         if (!currentTeam?.id) return
         setIsLoading(true)
+        setHasLoadedExpenses(false)
         allExpenseIdsRef.current = new Set()
         processedRecurringRef.current = new Set()
+        processedStandaloneSyncRef.current = new Set()
 
         // 1. Expenses (Active & Ordered)
         // QUERY: Query by orgId and sort client-side to ensure docs with custom/missing dates are never dropped
@@ -174,6 +178,7 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
             })
             // CLIENT-SIDE FILTER: Include if isArchived is false OR undefined AND isDeleted is not true
             setExpenses(data.filter(d => d.isArchived !== true && d.isDeleted !== true))
+            setHasLoadedExpenses(true)
         }, (error) => console.error("[FinanceContext] Expenses sync error:", error))
 
         // 2. Incomes (Active & Ordered)
@@ -357,6 +362,91 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
         })
         await updateDoc(ref, { installments: stripUndefined(installments), updatedAt: new Date().toISOString() })
     }, [])
+
+    // Auto-backfill missing linked expenses for existing standalone vouchers (e.g. Pending vouchers created before auto-sync)
+    useEffect(() => {
+        if (!currentTeam?.id || !hasLoadedExpenses || contracts.length === 0) return
+
+        const pendingSync: Array<{ contract: Contract; installment: ContractInstallment; draw: ContractDraw; detId: string }> = []
+        contracts.forEach(c => {
+            if (!c.isStandaloneVoucher || c.isDeleted || c.isArchived) return
+            ;(c.installments || []).forEach(inst => {
+                ;(inst.draws || []).forEach(draw => {
+                    if (!draw.id || draw.expenseId || !(Number(draw.amount) > 0)) return
+                    const detId = `pv_${c.id}_${draw.id}`
+                    if (processedStandaloneSyncRef.current.has(detId)) return
+                    pendingSync.push({ contract: c, installment: inst, draw, detId })
+                })
+            })
+        })
+        if (pendingSync.length === 0) return
+
+        pendingSync.forEach(item => processedStandaloneSyncRef.current.add(item.detId))
+
+        ;(async () => {
+            for (const { contract: c, installment: inst, draw, detId } of pendingSync) {
+                try {
+                    const existing = expenses.find(e =>
+                        e.id === detId ||
+                        e.contractDrawId === draw.id ||
+                        (e.contractId === c.id && e.contractInstallmentId === inst.id && e.contractDrawLabel === draw.label)
+                    )
+                    if (existing) {
+                        await mutateContractDraw(c.id, inst.id, draws =>
+                            draws.map(d => d.id === draw.id ? { ...d, expenseId: existing.id } : d)
+                        )
+                        continue
+                    }
+
+                    // Never recreate an expense that already exists in Firestore (e.g. archived or soft-deleted)
+                    if (allExpenseIdsRef.current.has(detId)) continue
+
+                    const worker = workers.find(w => w.id === c.workerId)
+                    const voucherNo = draw.voucherNumber || c.documentNumber || "PV"
+                    const amount = Math.round((Number(draw.amount) || 0) * 100) / 100
+                    const effectiveDate = draw.date || todayISO()
+                    const status: "Paid" | "Pending" = draw.expenseStatus === "Paid" ? "Paid" : "Pending"
+                    const expenseDate = status === "Paid" ? (draw.paymentDate || effectiveDate) : effectiveDate
+                    const expenseItems = (draw.items && draw.items.length > 0)
+                        ? draw.items.map((it, i) => ({
+                            id: it.id || `item-${i}`,
+                            description: it.description,
+                            amount: Number(it.amount) || 0,
+                            category: "Sub-contract"
+                        }))
+                        : [{ id: draw.id, description: `${voucherNo}: ${c.title}${draw.note ? ` (${draw.note})` : ""}`, amount, category: "Sub-contract" }]
+
+                    const payload = stripUndefined({
+                        title: `${voucherNo} - ${c.title}`,
+                        amount: `฿${amount.toLocaleString()}`,
+                        totalValue: amount,
+                        date: expenseDate,
+                        category: "Sub-contract",
+                        status,
+                        projectId: c.projectId,
+                        payee: worker?.name || "ผู้รับเหมา",
+                        items: expenseItems,
+                        contractId: c.id,
+                        contractInstallmentId: inst.id,
+                        contractDrawId: draw.id,
+                        contractDrawLabel: draw.label,
+                        orgId: (c as any).orgId || currentTeam.id,
+                        createdAt: draw.createdAt || c.createdAt || new Date().toISOString(),
+                        createdBy: currentUser?.id || "",
+                        createdByName: draw.createdBy || currentUser?.name || ""
+                    })
+
+                    await setDoc(doc(db, "expenses", detId), payload)
+                    allExpenseIdsRef.current.add(detId)
+                    await mutateContractDraw(c.id, inst.id, draws =>
+                        draws.map(d => d.id === draw.id ? { ...d, expenseId: detId } : d)
+                    )
+                } catch (err) {
+                    console.warn("[FinanceContext] Standalone voucher expense backfill failed:", detId, err)
+                }
+            }
+        })()
+    }, [contracts, expenses, hasLoadedExpenses, currentTeam?.id, workers, currentUser?.id, currentUser?.name, mutateContractDraw])
 
     const updateExpense = useCallback(async (id: string, updates: Partial<Expense>) => {
         const original = [...expenses]
@@ -620,17 +710,41 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
 
     const deleteContract = useCallback(async (id: string, permanent?: boolean) => {
         try {
+            const snap = await getDoc(doc(db, "contracts", id))
+            const contract = snap.exists() ? (snap.data() as Contract) : null
             if (permanent) {
                 await deleteDoc(doc(db, "contracts", id))
             } else {
                 await updateDoc(doc(db, "contracts", id), { isDeleted: true, deletedAt: new Date().toISOString() })
+            }
+            if (contract?.isStandaloneVoucher) {
+                const expenseIds = (contract.installments || [])
+                    .flatMap(inst => (inst.draws || []).map(d => d.expenseId))
+                    .filter((eid): eid is string => Boolean(eid))
+                for (const eid of expenseIds) {
+                    if (permanent) {
+                        await deleteDoc(doc(db, "expenses", eid)).catch(() => { })
+                    } else {
+                        await updateDoc(doc(db, "expenses", eid), { isDeleted: true, deletedAt: new Date().toISOString() }).catch(() => { })
+                    }
+                }
             }
         } catch (e) { console.error(e) }
     }, [])
 
     const restoreContract = useCallback(async (id: string) => {
         try {
+            const snap = await getDoc(doc(db, "contracts", id))
+            const contract = snap.exists() ? (snap.data() as Contract) : null
             await updateDoc(doc(db, "contracts", id), { isDeleted: false })
+            if (contract?.isStandaloneVoucher) {
+                const expenseIds = (contract.installments || [])
+                    .flatMap(inst => (inst.draws || []).map(d => d.expenseId))
+                    .filter((eid): eid is string => Boolean(eid))
+                for (const eid of expenseIds) {
+                    await updateDoc(doc(db, "expenses", eid), { isDeleted: false }).catch(() => { })
+                }
+            }
         } catch (e) { console.error(e) }
     }, [])
 
@@ -803,7 +917,9 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                 expUpdates.date = updates.paymentDate
             }
             if (updates.voucherNumber) {
-                expUpdates.title = `${updates.voucherNumber} งวดที่ ${d.label} - ${inst?.description || ""}`
+                expUpdates.title = c.isStandaloneVoucher
+                    ? `${updates.voucherNumber} - ${c.title}`
+                    : `${updates.voucherNumber} งวดที่ ${d.label} - ${inst?.description || ""}`
             }
             if (updates.items && updates.items.length > 0) {
                 expUpdates.items = updates.items.map((it, i) => ({
@@ -819,8 +935,40 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                     updatedAt: new Date().toISOString()
                 }).catch(e => console.error(e))
             }
+        } else if (d) {
+            const worker = workers.find(w => w.id === c.workerId)
+            const voucherNo = d.voucherNumber || (c.isStandaloneVoucher ? c.documentNumber : `PV-${c.documentNumber || "CT"}-${d.label}`) || "PV"
+            const expenseItems = (d.items && d.items.length > 0)
+                ? d.items.map((it, i) => ({
+                    id: it.id || `item-${i}`,
+                    description: it.description,
+                    amount: Number(it.amount) || 0,
+                    category: "Sub-contract"
+                }))
+                : [{ id: drawId, description: `${voucherNo}: ${c.title}${d.note ? ` (${d.note})` : ""}`, amount: d.amount, category: "Sub-contract" }]
+
+            const createdExpenseId = await addExpense({
+                title: c.isStandaloneVoucher ? `${voucherNo} - ${c.title}` : `${voucherNo} งวดที่ ${d.label} - ${inst?.description || ""}`,
+                amount: `฿${d.amount.toLocaleString()}`,
+                totalValue: d.amount,
+                date: (d.expenseStatus === "Paid" && d.paymentDate) ? d.paymentDate : (d.date || todayISO()),
+                category: "Sub-contract",
+                status: d.expenseStatus === "Paid" ? "Paid" : "Pending",
+                projectId: c.projectId,
+                payee: worker?.name || "ผู้รับเหมา",
+                items: expenseItems as any,
+                contractId,
+                contractInstallmentId: installmentId,
+                contractDrawId: drawId,
+                contractDrawLabel: d.label
+            })
+            if (createdExpenseId) {
+                await mutateContractDraw(contractId, installmentId, draws => draws.map(dr =>
+                    dr.id === drawId ? { ...dr, expenseId: createdExpenseId } : dr
+                ))
+            }
         }
-    }, [mutateContractDraw])
+    }, [mutateContractDraw, workers, addExpense])
 
     const cancelDraw = useCallback(async (contractId: string, installmentId: string, drawId: string) => {
         const ref = doc(db, "contracts", contractId)
@@ -928,23 +1076,20 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
             }))
             : [{ id: drawId, description: `${voucherNo}: ${input.title}${input.note ? ` (${input.note})` : ""}`, amount, category: "Sub-contract" }]
 
-        let createdExpenseId: string | undefined
-        if (input.expenseStatus === "Paid") {
-            createdExpenseId = await addExpense({
-                title: `${voucherNo} - ${input.title}`,
-                amount: `฿${amount.toLocaleString()}`,
-                totalValue: amount,
-                date: effectivePaymentDate || effectiveDate,
-                category: "Sub-contract",
-                status: "Paid",
-                projectId: input.projectId,
-                payee: worker?.name || "ผู้รับเหมา",
-                items: expenseItems as any,
-                contractInstallmentId: installmentId,
-                contractDrawId: drawId,
-                contractDrawLabel: "1"
-            })
-        }
+        const createdExpenseId = await addExpense({
+            title: `${voucherNo} - ${input.title}`,
+            amount: `฿${amount.toLocaleString()}`,
+            totalValue: amount,
+            date: input.expenseStatus === "Paid" ? (effectivePaymentDate || effectiveDate) : effectiveDate,
+            category: "Sub-contract",
+            status: input.expenseStatus,
+            projectId: input.projectId,
+            payee: worker?.name || "ผู้รับเหมา",
+            items: expenseItems as any,
+            contractInstallmentId: installmentId,
+            contractDrawId: drawId,
+            contractDrawLabel: "1"
+        })
 
         const draw: ContractDraw = {
             id: drawId,

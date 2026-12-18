@@ -454,12 +454,14 @@ function ContractsContent() {
                     {/* Top Page Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
-                            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                                {t.contracts?.title || "สัญญาจ้างเหมางาน"}
-                                <span className="text-xs sm:text-sm font-normal text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                                    {t.contracts?.title || "สัญญาจ้างเหมางาน"}
+                                </h1>
+                                <span className="text-xs sm:text-sm font-medium text-muted-foreground px-2.5 py-0.5 rounded-md bg-muted border border-border/60">
                                     {nonArchivedContracts.length} สัญญา
                                 </span>
-                            </h1>
+                            </div>
                             <p className="text-muted-foreground text-xs sm:text-sm mt-1">
                                 บริหารสัญญาจ้างเหมาช่าง แบ่งงวดงาน และออกเบิกจ่ายส่งเข้าเป็นรายจ่ายอัตโนมัติ
                             </p>

@@ -419,12 +419,14 @@ export default function VouchersPage() {
             {/* Page Header Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
-                        <span>ใบเบิกงวด (Payment Vouchers)</span>
-                        <span className="text-xs sm:text-sm font-normal text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+                            ใบเบิกงวด (Payment Vouchers)
+                        </h1>
+                        <span className="text-xs sm:text-sm font-medium text-muted-foreground px-2.5 py-0.5 rounded-md bg-muted border border-border/60">
                             {allVouchers.length} ใบ
                         </span>
-                    </h1>
+                    </div>
                     <p className="text-muted-foreground text-xs sm:text-sm mt-1">
                         จัดการใบเบิกงวดงานทั้งหมด ทั้งแบบผูกกับสัญญาจ้าง และใบเบิกงวดเดียว/ไม่มีสัญญา พร้อมออกเอกสารและบันทึกเป็นรายจ่ายอัตโนมัติ
                     </p>
