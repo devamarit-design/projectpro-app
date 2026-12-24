@@ -55,6 +55,7 @@ interface ContractDetailViewProps {
     onOpenDrawTarget: (target: { contract: Contract; index: number }) => void
     onCancelDraw: (contractId: string, installmentId: string, drawId: string, drawLabel: string) => void
     onMarkPaidQuick: (contractId: string, installmentId: string, drawId: string, drawLabel: string) => void
+    busyActionKey?: string | null
 }
 
 export function ContractDetailView({
@@ -73,7 +74,8 @@ export function ContractDetailView({
     onOpenVoucher,
     onOpenDrawTarget,
     onCancelDraw,
-    onMarkPaidQuick
+    onMarkPaidQuick,
+    busyActionKey
 }: ContractDetailViewProps) {
     const stats = React.useMemo(() => getContractStats(c), [c])
     const isCompleted = c.status === "Completed"
@@ -462,11 +464,12 @@ export function ContractDetailView({
                                                                     {!isPaid && (
                                                                         <button
                                                                             type="button"
+                                                                            disabled={busyActionKey === d.id}
                                                                             onClick={() => onMarkPaidQuick(c.id, inst.id, d.id, d.label)}
-                                                                            className="px-2 py-1 rounded bg-amber-500/10 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer"
+                                                                            className="px-2 py-1 rounded bg-amber-500/10 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                                                                             title="เปลี่ยนสถานะเป็นจ่ายแล้วทันที"
                                                                         >
-                                                                            จ่ายแล้ว
+                                                                            {busyActionKey === d.id ? "..." : "จ่ายแล้ว"}
                                                                         </button>
                                                                     )}
                                                                     <button
@@ -479,8 +482,9 @@ export function ContractDetailView({
                                                                     </button>
                                                                     <button
                                                                         type="button"
+                                                                        disabled={busyActionKey === d.id}
                                                                         onClick={() => onCancelDraw(c.id, inst.id, d.id, d.label)}
-                                                                        className="p-1 rounded text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition cursor-pointer"
+                                                                        className="p-1 rounded text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                                                                         title="ยกเลิกการเบิกครั้งนี้ (ลบรายจ่าย)"
                                                                     >
                                                                         <XCircle className="w-3.5 h-3.5" />

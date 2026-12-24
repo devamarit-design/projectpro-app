@@ -346,22 +346,36 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
         }
     }, [currentTeam, currentUser])
 
-    /** Apply a mutation to a single draw on a contract (reads fresh from Firestore). */
+    /** Apply a mutation to a single draw on a contract (optimistic, reads fresh only if not in state). */
     const mutateContractDraw = useCallback(async (
         contractId: string,
         installmentId: string,
         mutate: (draws: ContractDraw[]) => ContractDraw[]
-    ) => {
+    ): Promise<Contract | undefined> => {
         const ref = doc(db, "contracts", contractId)
-        const snap = await getDoc(ref)
-        if (!snap.exists()) return
-        const contract = snap.data() as Contract
+        let contract = contracts.find(c => c.id === contractId)
+        if (!contract) {
+            const snap = await getDoc(ref)
+            if (!snap.exists()) return undefined
+            contract = { ...(snap.data() as Contract), id: contractId }
+        }
+        const now = new Date().toISOString()
         const installments = (contract.installments || []).map((inst, i) => {
             if (inst.id !== installmentId) return inst
             return withComputedStatus({ ...inst, draws: mutate(inst.draws || []) }, i)
         })
-        await updateDoc(ref, { installments: stripUndefined(installments), updatedAt: new Date().toISOString() })
-    }, [])
+        const updatedContract: Contract = { ...contract, installments, updatedAt: now }
+        const originalContracts = contracts
+        setContracts(prev => prev.map(c => c.id === contractId ? updatedContract : c))
+        try {
+            await updateDoc(ref, { installments: stripUndefined(installments), updatedAt: now })
+            return updatedContract
+        } catch (e) {
+            setContracts(originalContracts)
+            console.error("Error mutating contract draw:", e)
+            throw e
+        }
+    }, [contracts])
 
     // Auto-backfill missing linked expenses for existing standalone vouchers (e.g. Pending vouchers created before auto-sync)
     useEffect(() => {
@@ -700,37 +714,70 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                     role: currentUser?.role || "Staff"
                 },
                 relatedUserIds: [contract.workerId]
-            })
-        } catch (e) { console.error(e) }
+            }).catch(() => { })
+        } catch (e) {
+            console.error("Error adding contract:", e)
+            throw e
+        }
     }, [currentTeam, currentUser, contracts])
 
     const updateContract = useCallback(async (id: string, updates: Partial<Contract>) => {
-        try { await updateDoc(doc(db, "contracts", id), stripUndefined({ ...updates, updatedAt: new Date().toISOString() })) } catch (e) { console.error(e) }
-    }, [])
+        const now = new Date().toISOString()
+        const original = contracts
+        setContracts(prev => prev.map(c => c.id === id ? { ...c, ...updates, updatedAt: now } : c))
+        try {
+            await updateDoc(doc(db, "contracts", id), stripUndefined({ ...updates, updatedAt: now }))
+        } catch (e) {
+            setContracts(original)
+            console.error("Error updating contract:", e)
+            throw e
+        }
+    }, [contracts])
 
     const deleteContract = useCallback(async (id: string, permanent?: boolean) => {
-        try {
+        const originalContracts = contracts
+        const originalExpenses = expenses
+        let contract = contracts.find(c => c.id === id) || null
+        if (!contract) {
             const snap = await getDoc(doc(db, "contracts", id))
-            const contract = snap.exists() ? (snap.data() as Contract) : null
-            if (permanent) {
-                await deleteDoc(doc(db, "contracts", id))
-            } else {
-                await updateDoc(doc(db, "contracts", id), { isDeleted: true, deletedAt: new Date().toISOString() })
+            contract = snap.exists() ? (snap.data() as Contract) : null
+        }
+
+        const linkedExpenseIds = contract?.isStandaloneVoucher
+            ? (contract.installments || [])
+                .flatMap(inst => (inst.draws || []).map(d => d.expenseId))
+                .filter((eid): eid is string => Boolean(eid))
+            : []
+
+        setContracts(prev => prev.filter(c => c.id !== id))
+        if (linkedExpenseIds.length > 0) {
+            const idSet = new Set(linkedExpenseIds)
+            setExpenses(prev => prev.filter(e => !idSet.has(e.id)))
+        }
+
+        try {
+            const now = new Date().toISOString()
+            const writes: Promise<unknown>[] = [
+                permanent
+                    ? deleteDoc(doc(db, "contracts", id))
+                    : updateDoc(doc(db, "contracts", id), { isDeleted: true, deletedAt: now })
+            ]
+            for (const eid of linkedExpenseIds) {
+                writes.push(
+                    (permanent
+                        ? deleteDoc(doc(db, "expenses", eid))
+                        : updateDoc(doc(db, "expenses", eid), { isDeleted: true, deletedAt: now })
+                    ).catch(() => { })
+                )
             }
-            if (contract?.isStandaloneVoucher) {
-                const expenseIds = (contract.installments || [])
-                    .flatMap(inst => (inst.draws || []).map(d => d.expenseId))
-                    .filter((eid): eid is string => Boolean(eid))
-                for (const eid of expenseIds) {
-                    if (permanent) {
-                        await deleteDoc(doc(db, "expenses", eid)).catch(() => { })
-                    } else {
-                        await updateDoc(doc(db, "expenses", eid), { isDeleted: true, deletedAt: new Date().toISOString() }).catch(() => { })
-                    }
-                }
-            }
-        } catch (e) { console.error(e) }
-    }, [])
+            await Promise.all(writes)
+        } catch (e) {
+            setContracts(originalContracts)
+            setExpenses(originalExpenses)
+            console.error("Error deleting contract:", e)
+            throw e
+        }
+    }, [contracts, expenses])
 
     const restoreContract = useCallback(async (id: string) => {
         try {
@@ -741,19 +788,25 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                 const expenseIds = (contract.installments || [])
                     .flatMap(inst => (inst.draws || []).map(d => d.expenseId))
                     .filter((eid): eid is string => Boolean(eid))
-                for (const eid of expenseIds) {
-                    await updateDoc(doc(db, "expenses", eid), { isDeleted: false }).catch(() => { })
-                }
+                await Promise.all(
+                    expenseIds.map(eid => updateDoc(doc(db, "expenses", eid), { isDeleted: false }).catch(() => { }))
+                )
             }
-        } catch (e) { console.error(e) }
+        } catch (e) {
+            console.error("Error restoring contract:", e)
+            throw e
+        }
     }, [])
 
     const drawInstallment = useCallback(async (contractId: string, installmentId: string, input: DrawInstallmentInput) => {
         if (!currentTeam) return
         const ref = doc(db, "contracts", contractId)
-        const snap = await getDoc(ref)
-        if (!snap.exists()) throw new Error("ไม่พบสัญญา")
-        const contract = { ...(snap.data() as Contract), id: contractId }
+        let contract = contracts.find(c => c.id === contractId)
+        if (!contract) {
+            const snap = await getDoc(ref)
+            if (!snap.exists()) throw new Error("ไม่พบสัญญา")
+            contract = { ...(snap.data() as Contract), id: contractId }
+        }
         const index = contract.installments.findIndex(i => i.id === installmentId)
         const inst = contract.installments[index]
         if (!inst) throw new Error("ไม่พบงวดงาน")
@@ -824,37 +877,63 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
         }).catch(() => { })
 
         return { expenseId, label, drawId }
-    }, [currentTeam, currentUser, workers, addExpense, mutateContractDraw])
+    }, [currentTeam, currentUser, contracts, workers, addExpense, mutateContractDraw])
 
     const markDrawAsPaid = useCallback(async (contractId: string, installmentId: string, drawId: string, paymentDate?: string) => {
         const ref = doc(db, "contracts", contractId)
-        const snap = await getDoc(ref)
-        if (!snap.exists()) return
-        const contract = snap.data() as Contract
+        let contract = contracts.find(c => c.id === contractId)
+        if (!contract) {
+            const snap = await getDoc(ref)
+            if (!snap.exists()) return
+            contract = { ...(snap.data() as Contract), id: contractId }
+        }
         const index = contract.installments.findIndex(i => i.id === installmentId)
         const inst = contract.installments[index]
         if (!inst) return
 
         const effectivePaymentDate = paymentDate || new Date().toISOString().split("T")[0]
-        let expenseIdToUpdate: string | undefined
-        let targetDraw: ContractDraw | undefined
+        const now = new Date().toISOString()
+        const targetDraw = (inst.draws || []).find(d => d.id === drawId)
+        if (!targetDraw) return
+        const expenseIdToUpdate = targetDraw.expenseId
 
-        await mutateContractDraw(contractId, installmentId, draws => draws.map(d => {
-            if (d.id === drawId) {
-                expenseIdToUpdate = d.expenseId
-                targetDraw = d
-                return { ...d, expenseStatus: "Paid", paymentDate: effectivePaymentDate }
-            }
-            return d
-        }))
+        const nextInstallments = (contract.installments || []).map((it, i) => {
+            if (it.id !== installmentId) return it
+            return withComputedStatus({
+                ...it,
+                draws: (it.draws || []).map(d => d.id === drawId ? { ...d, expenseStatus: "Paid" as const, paymentDate: effectivePaymentDate } : d)
+            }, i)
+        })
 
+        const originalContracts = contracts
+        const originalExpenses = expenses
+        setContracts(prev => prev.map(c => c.id === contractId ? { ...c, installments: nextInstallments, updatedAt: now } : c))
         if (expenseIdToUpdate) {
-            await updateDoc(doc(db, "expenses", expenseIdToUpdate), {
-                status: "Paid",
-                date: effectivePaymentDate,
-                updatedAt: new Date().toISOString()
-            }).catch(e => console.error(e))
-        } else if (targetDraw) {
+            setExpenses(prev => prev.map(e => e.id === expenseIdToUpdate ? { ...e, status: "Paid", date: effectivePaymentDate, updatedAt: now } : e))
+        }
+
+        try {
+            const writes: Promise<unknown>[] = [
+                updateDoc(ref, { installments: stripUndefined(nextInstallments), updatedAt: now })
+            ]
+            if (expenseIdToUpdate) {
+                writes.push(
+                    updateDoc(doc(db, "expenses", expenseIdToUpdate), {
+                        status: "Paid",
+                        date: effectivePaymentDate,
+                        updatedAt: now
+                    }).catch(e => console.error(e))
+                )
+            }
+            await Promise.all(writes)
+        } catch (e) {
+            setContracts(originalContracts)
+            setExpenses(originalExpenses)
+            console.error("Error marking draw as paid:", e)
+            throw e
+        }
+
+        if (!expenseIdToUpdate) {
             // If draw had no linked expense, create it now as Paid
             const worker = workers.find(w => w.id === contract.workerId)
             const voucherNo = targetDraw.voucherNumber || `PV-${contract.documentNumber || "CT"}-${targetDraw.label}`
@@ -873,10 +952,15 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                 contractDrawLabel: targetDraw.label
             })
             if (createdExpenseId) {
-                await mutateContractDraw(contractId, installmentId, draws => draws.map(d => {
-                    if (d.id === drawId) return { ...d, expenseId: createdExpenseId }
-                    return d
-                }))
+                const linkedInstallments = nextInstallments.map((it, i) => {
+                    if (it.id !== installmentId) return it
+                    return withComputedStatus({
+                        ...it,
+                        draws: (it.draws || []).map(d => d.id === drawId ? { ...d, expenseId: createdExpenseId } : d)
+                    }, i)
+                })
+                setContracts(prev => prev.map(c => c.id === contractId ? { ...c, installments: linkedInstallments, updatedAt: new Date().toISOString() } : c))
+                await updateDoc(ref, { installments: stripUndefined(linkedInstallments), updatedAt: new Date().toISOString() })
             }
         }
 
@@ -886,24 +970,24 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                 entityType: "CONTRACT",
                 entityId: contractId,
                 entityTitle: `${contract.documentNumber || "สัญญา"} - ${contract.title}`,
-                details: `เปลี่ยนสถานะใบเบิกงวด (${targetDraw?.voucherNumber || "งวด " + (targetDraw?.label || "")}) เป็นจ่ายแล้ว (Paid) เมื่อ ${effectivePaymentDate}`,
+                details: `เปลี่ยนสถานะใบเบิกงวด (${targetDraw.voucherNumber || "งวด " + targetDraw.label}) เป็นจ่ายแล้ว (Paid) เมื่อ ${effectivePaymentDate}`,
                 performedBy: { uid: currentUser?.id || "unknown", name: currentUser?.name || "Unknown", role: currentUser?.role || "Staff" },
                 relatedUserIds: [contract.workerId]
             }).catch(() => { })
         }
-    }, [currentTeam, currentUser, mutateContractDraw, workers, addExpense])
+    }, [currentTeam, currentUser, contracts, expenses, workers, addExpense])
 
     const updateDraw = useCallback(async (contractId: string, installmentId: string, drawId: string, updates: Partial<ContractDraw>) => {
-        await mutateContractDraw(contractId, installmentId, draws => draws.map(d => {
+        const updatedContract = await mutateContractDraw(contractId, installmentId, draws => draws.map(d => {
             if (d.id === drawId) {
                 return { ...d, ...updates }
             }
             return d
         }))
 
-        const snap = await getDoc(doc(db, "contracts", contractId))
-        const c = snap.data() as Contract
-        const inst = c?.installments?.find(i => i.id === installmentId)
+        const c = updatedContract
+        if (!c) return
+        const inst = c.installments?.find(i => i.id === installmentId)
         const d = inst?.draws?.find(dr => dr.id === drawId)
         if (d?.expenseId) {
             const expUpdates: any = {}
@@ -930,9 +1014,11 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                 }))
             }
             if (Object.keys(expUpdates).length > 0) {
+                const now = new Date().toISOString()
+                setExpenses(prev => prev.map(e => e.id === d.expenseId ? { ...e, ...expUpdates, updatedAt: now } : e))
                 await updateDoc(doc(db, "expenses", d.expenseId), {
                     ...expUpdates,
-                    updatedAt: new Date().toISOString()
+                    updatedAt: now
                 }).catch(e => console.error(e))
             }
         } else if (d) {
@@ -963,42 +1049,92 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
                 contractDrawLabel: d.label
             })
             if (createdExpenseId) {
-                await mutateContractDraw(contractId, installmentId, draws => draws.map(dr =>
-                    dr.id === drawId ? { ...dr, expenseId: createdExpenseId } : dr
-                ))
+                const linkedInstallments = (c.installments || []).map((it, i) => {
+                    if (it.id !== installmentId) return it
+                    return withComputedStatus({
+                        ...it,
+                        draws: (it.draws || []).map(dr => dr.id === drawId ? { ...dr, expenseId: createdExpenseId } : dr)
+                    }, i)
+                })
+                const now = new Date().toISOString()
+                setContracts(prev => prev.map(ct => ct.id === contractId ? { ...ct, installments: linkedInstallments, updatedAt: now } : ct))
+                await updateDoc(doc(db, "contracts", contractId), { installments: stripUndefined(linkedInstallments), updatedAt: now })
             }
         }
     }, [mutateContractDraw, workers, addExpense])
 
     const cancelDraw = useCallback(async (contractId: string, installmentId: string, drawId: string) => {
         const ref = doc(db, "contracts", contractId)
-        const snap = await getDoc(ref)
-        if (!snap.exists()) return
-        const contract = snap.data() as Contract
+        let contract = contracts.find(c => c.id === contractId)
+        if (!contract) {
+            const snap = await getDoc(ref)
+            if (!snap.exists()) return
+            contract = { ...(snap.data() as Contract), id: contractId }
+        }
         const index = contract.installments.findIndex(i => i.id === installmentId)
         const inst = contract.installments[index]
         if (!inst) return
 
+        const now = new Date().toISOString()
+        const originalContracts = contracts
+        const originalExpenses = expenses
+
         // Legacy installment paid before the draw system existed
         if (drawId.startsWith("legacy-")) {
-            if (inst.expenseId) {
-                await updateDoc(doc(db, "expenses", inst.expenseId), { isDeleted: true, deletedAt: new Date().toISOString() }).catch(() => { })
-            }
-            const installments = contract.installments.map(i => {
+            const legacyExpenseId = inst.expenseId
+            const nextInstallments = contract.installments.map(i => {
                 if (i.id !== installmentId) return i
                 const { paidAt, expenseId, ...rest } = i
                 return { ...rest, status: "Pending" as const }
             })
-            await updateDoc(ref, { installments: stripUndefined(installments), updatedAt: new Date().toISOString() })
+            setContracts(prev => prev.map(c => c.id === contractId ? { ...c, installments: nextInstallments, updatedAt: now } : c))
+            if (legacyExpenseId) {
+                setExpenses(prev => prev.filter(e => e.id !== legacyExpenseId))
+            }
+            try {
+                const writes: Promise<unknown>[] = [
+                    updateDoc(ref, { installments: stripUndefined(nextInstallments), updatedAt: now })
+                ]
+                if (legacyExpenseId) {
+                    writes.push(updateDoc(doc(db, "expenses", legacyExpenseId), { isDeleted: true, deletedAt: now }).catch(() => { }))
+                }
+                await Promise.all(writes)
+            } catch (e) {
+                setContracts(originalContracts)
+                setExpenses(originalExpenses)
+                console.error("Error cancelling legacy draw:", e)
+                throw e
+            }
             return
         }
 
         const draw = (inst.draws || []).find(d => d.id === drawId)
-        if (draw?.expenseId) {
-            await updateDoc(doc(db, "expenses", draw.expenseId), { isDeleted: true, deletedAt: new Date().toISOString() }).catch(() => { })
+        const linkedExpenseId = draw?.expenseId
+        const nextInstallments = (contract.installments || []).map((it, i) => {
+            if (it.id !== installmentId) return it
+            return withComputedStatus({ ...it, draws: (it.draws || []).filter(d => d.id !== drawId) }, i)
+        })
+
+        setContracts(prev => prev.map(c => c.id === contractId ? { ...c, installments: nextInstallments, updatedAt: now } : c))
+        if (linkedExpenseId) {
+            setExpenses(prev => prev.filter(e => e.id !== linkedExpenseId))
         }
-        await mutateContractDraw(contractId, installmentId, draws => draws.filter(d => d.id !== drawId))
-    }, [mutateContractDraw])
+
+        try {
+            const writes: Promise<unknown>[] = [
+                updateDoc(ref, { installments: stripUndefined(nextInstallments), updatedAt: now })
+            ]
+            if (linkedExpenseId) {
+                writes.push(updateDoc(doc(db, "expenses", linkedExpenseId), { isDeleted: true, deletedAt: now }).catch(() => { }))
+            }
+            await Promise.all(writes)
+        } catch (e) {
+            setContracts(originalContracts)
+            setExpenses(originalExpenses)
+            console.error("Error cancelling draw:", e)
+            throw e
+        }
+    }, [contracts, expenses])
 
     /** Legacy API: pay the full remaining amount of an installment */
     const payInstallment = useCallback(async (contractId: string, installmentId: string) => {
@@ -1037,22 +1173,36 @@ export function FinanceProvider({ children, currentUser }: { children: React.Rea
         try { await updateDoc(doc(db, "incomes", id), { isArchived: false }) } catch (e) { console.error(e) }
     }, [])
     const archiveContract = useCallback(async (id: string) => {
+        const now = new Date().toISOString()
+        const original = contracts
+        setContracts(prev => prev.map(c => c.id === id ? { ...c, isArchived: true, archivedAt: now, updatedAt: now } : c))
         try {
             await updateDoc(doc(db, "contracts", id), {
                 isArchived: true,
-                archivedAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
+                archivedAt: now,
+                updatedAt: now
             })
-        } catch (e) { console.error(e) }
-    }, [])
+        } catch (e) {
+            setContracts(original)
+            console.error("Error archiving contract:", e)
+            throw e
+        }
+    }, [contracts])
     const unarchiveContract = useCallback(async (id: string) => {
+        const now = new Date().toISOString()
+        const original = contracts
+        setContracts(prev => prev.map(c => c.id === id ? { ...c, isArchived: false, updatedAt: now } : c))
         try {
             await updateDoc(doc(db, "contracts", id), {
                 isArchived: false,
-                updatedAt: new Date().toISOString()
+                updatedAt: now
             })
-        } catch (e) { console.error(e) }
-    }, [])
+        } catch (e) {
+            setContracts(original)
+            console.error("Error unarchiving contract:", e)
+            throw e
+        }
+    }, [contracts])
 
     /** Create a standalone 1-milestone voucher directly (e.g. for contractors without formal contract) */
     const createStandaloneVoucher = useCallback(async (input: StandaloneVoucherInput) => {

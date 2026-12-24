@@ -58,12 +58,28 @@ export default function VouchersPage() {
 
     // Dialog states
     const [isAddOpen, setIsAddOpen] = useState(false)
+    const [busyVoucherId, setBusyVoucherId] = useState<string | null>(null)
     const [voucherPreviewData, setVoucherPreviewData] = useState<{
         contract: Contract
         installment: ContractInstallment
         installmentIndex: number
         draw: ContractDraw
     } | null>(null)
+
+    const liveVoucherPreviewData = useMemo(() => {
+        if (!voucherPreviewData) return null
+        const liveContract = contracts.find(c => c.id === voucherPreviewData.contract.id) || voucherPreviewData.contract
+        const liveInst = liveContract.installments?.find((i, idx) =>
+            (voucherPreviewData.installment?.id && i.id === voucherPreviewData.installment.id) || idx === voucherPreviewData.installmentIndex
+        ) || voucherPreviewData.installment
+        const liveDraw = (liveInst?.draws || []).find(d => d.id === voucherPreviewData.draw.id) || voucherPreviewData.draw
+        return {
+            contract: liveContract,
+            installment: liveInst,
+            installmentIndex: voucherPreviewData.installmentIndex,
+            draw: liveDraw
+        }
+    }, [voucherPreviewData, contracts])
 
     // Filter & Group states
     const [searchQuery, setSearchQuery] = useState("")
@@ -219,6 +235,8 @@ export default function VouchersPage() {
 
     // Action handlers
     const handleQuickMarkPaid = async (v: FlatVoucher) => {
+        if (busyVoucherId === v.id) return
+        setBusyVoucherId(v.id)
         try {
             await markDrawAsPaid(v.contract.id, v.installment.id, v.draw.id)
             toast.success(`เปลี่ยนสถานะใบเบิก ${v.voucherNumber} เป็นจ่ายแล้ว`, {
@@ -226,16 +244,20 @@ export default function VouchersPage() {
             })
         } catch (e: any) {
             toast.error(e?.message || "ไม่สามารถเปลี่ยนสถานะได้")
+        } finally {
+            setBusyVoucherId(null)
         }
     }
 
     const handleDeleteVoucher = async (v: FlatVoucher) => {
+        if (busyVoucherId === v.id) return
         const msg = v.isStandalone
             ? `ต้องการลบใบเบิกงวด ${v.voucherNumber} (${v.title}) ใช่หรือไม่?\nรายจ่ายที่เกี่ยวข้องจะถูกย้ายไปถังขยะ`
             : `ต้องการยกเลิกการเบิกงวด ${v.voucherNumber} ใช่หรือไม่?\nรายจ่ายที่สร้างจะถูกลบ`
 
         if (!confirm(msg)) return
 
+        setBusyVoucherId(v.id)
         try {
             if (v.isStandalone) {
                 await deleteContract(v.contract.id)
@@ -245,6 +267,8 @@ export default function VouchersPage() {
             toast.success(`ลบใบเบิกงวด ${v.voucherNumber} เรียบร้อย`)
         } catch (e: any) {
             toast.error(e?.message || "ไม่สามารถลบใบเบิกงวดได้")
+        } finally {
+            setBusyVoucherId(null)
         }
     }
 
@@ -347,12 +371,13 @@ export default function VouchersPage() {
                             {/* Quick Pay Button */}
                             {!isPaid && (
                                 <button
+                                    disabled={busyVoucherId === v.id}
                                     onClick={() => handleQuickMarkPaid(v)}
-                                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow shadow-emerald-600/20 transition active:scale-95"
+                                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow shadow-emerald-600/20 transition active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
                                     title="เปลี่ยนสถานะเป็นจ่ายแล้ว (สร้างรายจ่ายเข้าบัญชี)"
                                 >
                                     <Check className="w-3.5 h-3.5" />
-                                    <span>จ่ายแล้ว</span>
+                                    <span>{busyVoucherId === v.id ? "กำลังบันทึก..." : "จ่ายแล้ว"}</span>
                                 </button>
                             )}
 
@@ -375,8 +400,9 @@ export default function VouchersPage() {
 
                             {/* Delete / Cancel Button */}
                             <button
+                                disabled={busyVoucherId === v.id}
                                 onClick={() => handleDeleteVoucher(v)}
-                                className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition"
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition disabled:opacity-50 disabled:pointer-events-none"
                                 title="ลบ / ยกเลิกใบเบิกงวดนี้"
                             >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -405,14 +431,14 @@ export default function VouchersPage() {
                 }}
             />
 
-            {voucherPreviewData && (
+            {liveVoucherPreviewData && (
                 <PaymentVoucherDialog
-                    isOpen={!!voucherPreviewData}
+                    isOpen={!!liveVoucherPreviewData}
                     onClose={() => setVoucherPreviewData(null)}
-                    contract={voucherPreviewData.contract}
-                    installment={voucherPreviewData.installment}
-                    installmentIndex={voucherPreviewData.installmentIndex}
-                    draw={voucherPreviewData.draw}
+                    contract={liveVoucherPreviewData.contract}
+                    installment={liveVoucherPreviewData.installment}
+                    installmentIndex={liveVoucherPreviewData.installmentIndex}
+                    draw={liveVoucherPreviewData.draw}
                 />
             )}
 

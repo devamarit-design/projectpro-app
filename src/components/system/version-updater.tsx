@@ -26,8 +26,14 @@ export function VersionUpdater() {
 
                 console.log(`[VersionCheck] Client: ${clientVersion} | Server: ${serverVersion}`)
 
-                // 3. Compare and Reload if needed
+                // 3. Compare and Reload if needed (guarded against reload loops)
                 if (serverVersion && clientVersion && serverVersion !== clientVersion) {
+                    const lastReloaded = sessionStorage.getItem('hipsloth_reloaded_version')
+                    if (lastReloaded === serverVersion) {
+                        console.warn("[VersionCheck] Already reloaded for version", serverVersion, "- skipping loop")
+                        return
+                    }
+                    sessionStorage.setItem('hipsloth_reloaded_version', serverVersion)
                     console.warn("[VersionCheck] Version mismatch detected! Forcing update...")
 
                     // Unregister Service Workers

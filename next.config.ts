@@ -12,11 +12,33 @@ const withPWA = require("@ducanh2912/next-pwa").default({
   },
 });
 
+import { execSync } from "child_process";
 import packageJson from "./package.json";
+
+function getBuildVersion(): string {
+  const envSha =
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.GITHUB_SHA ||
+    process.env.K_REVISION;
+  if (envSha) {
+    return `${packageJson.version}-${envSha.slice(0, 7)}`;
+  }
+  try {
+    const sha = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+    if (sha) return `${packageJson.version}-${sha}`;
+  } catch {
+    // Fallback below if git metadata is unavailable
+  }
+  return `${packageJson.version}-${Date.now()}`;
+}
+
+const appVersion = getBuildVersion();
 
 const nextConfig: NextConfig = {
   env: {
-    NEXT_PUBLIC_APP_VERSION: packageJson.version,
+    NEXT_PUBLIC_APP_VERSION: appVersion,
   },
   // @ts-ignore
   turbopack: {},

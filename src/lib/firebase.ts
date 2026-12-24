@@ -22,25 +22,39 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Initialize Firestore with Offline Persistence and Robustness Settings
-import { initializeFirestore, persistentLocalCache, persistentSingleTabManager } from "firebase/firestore";
+// Initialize Firestore with Multi-Tab Offline Persistence and Auto-Detect Long Polling
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 let firestoreInstance;
 try {
-    firestoreInstance = initializeFirestore(app, {
-        localCache: persistentLocalCache({ tabManager: persistentSingleTabManager({}) }),
-        experimentalForceLongPolling: true,
-    });
+    if (typeof window !== "undefined") {
+        firestoreInstance = initializeFirestore(app, {
+            localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+            experimentalAutoDetectLongPolling: true,
+        });
+    } else {
+        firestoreInstance = initializeFirestore(app, {
+            experimentalAutoDetectLongPolling: true,
+        });
+    }
 } catch (e) {
     console.error("Firestore initialization failed, falling back to getFirestore", e);
     firestoreInstance = getFirestore(app);
 }
 
+const safeStringify = (value: unknown): string => {
+    try {
+        return JSON.stringify(value) || "";
+    } catch {
+        return "";
+    }
+};
+
 // Global safety: If we see the specific ca9 error, we might want to suggest a hard refresh or clear cache.
 if (typeof window !== "undefined") {
     const originalError = console.error;
     console.error = (...args) => {
-        if (args[0]?.includes?.("ca9") || JSON.stringify(args).includes("ca9")) {
+        if (args[0]?.includes?.("ca9") || safeStringify(args).includes("ca9")) {
             console.warn("Detected Firestore CA9 error. Attempting to recover...");
             if (typeof window !== "undefined" && !(window as any)._isRecoveringFromFirestore) {
                 (window as any)._isRecoveringFromFirestore = true;
@@ -65,7 +79,9 @@ if (typeof window !== "undefined") {
         }
         const combinedStr = args.map(a =>
             a instanceof Error ? (a.message || "") + (a.stack || "") :
-                typeof a === 'object' ? JSON.stringify(a, Object.getOwnPropertyNames(a)) : String(a)
+                typeof a === 'object' ? (() => {
+                    try { return JSON.stringify(a, Object.getOwnPropertyNames(a)); } catch { return String(a); }
+                })() : String(a)
         ).join(" ");
 
         // Only trigger for Firestore-specific quota errors, not generic browser storage errors
@@ -82,7 +98,7 @@ if (typeof window !== "undefined") {
             }
             return; // Suppress the log from console to reduce noise
         }
-        if (JSON.stringify(args).includes("maximum backoff delay")) {
+        if (safeStringify(args).includes("maximum backoff delay")) {
             return; // Suppress backoff warning
         }
         originalError.apply(console, args);

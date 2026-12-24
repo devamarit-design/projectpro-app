@@ -55,8 +55,9 @@ function ContractsContent() {
 
     // Dialog states
     const [isAddOpen, setIsAddOpen] = useState(false)
-    const [previewContract, setPreviewContract] = useState<Contract | null>(null)
+    const [previewContractId, setPreviewContractId] = useState<string | null>(null)
     const [editingContract, setEditingContract] = useState<Contract | undefined>(undefined)
+    const [busyActionKey, setBusyActionKey] = useState<string | null>(null)
     const [voucherData, setVoucherData] = useState<{
         contract: Contract
         installment: any
@@ -160,6 +161,29 @@ function ContractsContent() {
         return contracts.find(c => c.id === selectedContractId && !c.isDeleted) || null
     }, [selectedContractId, contracts])
 
+    const previewContract = useMemo(() => {
+        if (!previewContractId) return null
+        return contracts.find(c => c.id === previewContractId && !c.isDeleted) || null
+    }, [previewContractId, contracts])
+
+    const liveVoucherData = useMemo(() => {
+        if (!voucherData) return null
+        const liveContract = contracts.find(c => c.id === voucherData.contract.id) || voucherData.contract
+        const liveInst = liveContract.installments?.find((i, idx) =>
+            (voucherData.installment?.id && i.id === voucherData.installment.id) || idx === voucherData.index
+        ) || voucherData.installment
+        const liveDraw = voucherData.draw
+            ? (liveInst?.draws || []).find((d: ContractDraw) => d.id === voucherData.draw.id) || voucherData.draw
+            : undefined
+        return { contract: liveContract, installment: liveInst, index: voucherData.index, draw: liveDraw }
+    }, [voucherData, contracts])
+
+    const liveDrawTarget = useMemo(() => {
+        if (!drawTarget) return null
+        const liveContract = contracts.find(c => c.id === drawTarget.contract.id) || drawTarget.contract
+        return { contract: liveContract, index: drawTarget.index }
+    }, [drawTarget, contracts])
+
     // Aggregated KPI stats across all non-archived contracts
     const overviewStats = useMemo(() => {
         let totalValue = 0
@@ -203,11 +227,19 @@ function ContractsContent() {
     }
 
     // Close or Re-open Contract
-    const handleInitiateCloseContract = (contract: Contract) => {
+    const handleInitiateCloseContract = async (contract: Contract) => {
         if (contract.status === "Completed") {
-            // Already completed -> Reopen
-            updateContract(contract.id, { status: "Active" })
-            toast.success(`เปิดสัญญา ${contract.documentNumber || ""} เป็นกำลังดำเนินการ`)
+            const key = `status-${contract.id}`
+            if (busyActionKey === key) return
+            setBusyActionKey(key)
+            try {
+                await updateContract(contract.id, { status: "Active" })
+                toast.success(`เปิดสัญญา ${contract.documentNumber || ""} เป็นกำลังดำเนินการ`)
+            } catch (e: any) {
+                toast.error(e?.message || "ไม่สามารถเปลี่ยนสถานะสัญญาได้")
+            } finally {
+                setBusyActionKey(null)
+            }
             return
         }
 
@@ -221,9 +253,18 @@ function ContractsContent() {
                 total: stats.total
             })
         } else {
-            // Paid 100%: mark completed directly
-            updateContract(contract.id, { status: "Completed" })
-            toast.success(`จบสัญญา ${contract.documentNumber || ""} เรียบร้อย (จ่ายครบตามสัญญา)`)
+            const key = `status-${contract.id}`
+            if (busyActionKey === key) return
+            setBusyActionKey(key)
+            try {
+                // Paid 100%: mark completed directly
+                await updateContract(contract.id, { status: "Completed" })
+                toast.success(`จบสัญญา ${contract.documentNumber || ""} เรียบร้อย (จ่ายครบตามสัญญา)`)
+            } catch (e: any) {
+                toast.error(e?.message || "ไม่สามารถจบสัญญาได้")
+            } finally {
+                setBusyActionKey(null)
+            }
         }
     }
 
@@ -255,16 +296,22 @@ function ContractsContent() {
     }
 
     const handleCancelDraw = async (contractId: string, installmentId: string, drawId: string, drawLabel: string) => {
+        if (busyActionKey === drawId) return
         if (!confirm(`ต้องการยกเลิกการเบิกงวดที่ ${drawLabel} ใช่หรือไม่? รายจ่ายที่สร้างจะถูกลบ`)) return
+        setBusyActionKey(drawId)
         try {
             await cancelDraw(contractId, installmentId, drawId)
             toast.success(`ยกเลิกการเบิกงวดที่ ${drawLabel} เรียบร้อย`)
         } catch (e: any) {
             toast.error(e?.message || "ไม่สามารถยกเลิกได้")
+        } finally {
+            setBusyActionKey(null)
         }
     }
 
     const handleMarkPaidQuick = async (contractId: string, installmentId: string, drawId: string, drawLabel: string) => {
+        if (busyActionKey === drawId) return
+        setBusyActionKey(drawId)
         try {
             await markDrawAsPaid(contractId, installmentId, drawId)
             toast.success(`เปลี่ยนสถานะงวด ${drawLabel} เป็นจ่ายแล้ว`, {
@@ -272,6 +319,8 @@ function ContractsContent() {
             })
         } catch (e: any) {
             toast.error(e?.message || "ไม่สามารถเปลี่ยนสถานะได้")
+        } finally {
+            setBusyActionKey(null)
         }
     }
 
@@ -288,29 +337,29 @@ function ContractsContent() {
                 <ContractPreviewDialog
                     isOpen={!!previewContract}
                     contract={previewContract}
-                    onClose={() => setPreviewContract(null)}
+                    onClose={() => setPreviewContractId(null)}
                     onEdit={() => handleEdit(previewContract)}
                 />
             )}
 
-            {voucherData && (
+            {liveVoucherData && (
                 <PaymentVoucherDialog
-                    isOpen={!!voucherData}
+                    isOpen={!!liveVoucherData}
                     onClose={() => setVoucherData(null)}
-                    contract={voucherData.contract}
-                    installment={voucherData.installment}
-                    installmentIndex={voucherData.index}
-                    draw={voucherData.draw}
+                    contract={liveVoucherData.contract}
+                    installment={liveVoucherData.installment}
+                    installmentIndex={liveVoucherData.index}
+                    draw={liveVoucherData.draw}
                 />
             )}
 
-            {drawTarget && (
+            {liveDrawTarget && (
                 <DrawInstallmentDialog
-                    isOpen={!!drawTarget}
+                    isOpen={!!liveDrawTarget}
                     onClose={() => setDrawTarget(null)}
-                    contract={drawTarget.contract}
-                    installmentIndex={drawTarget.index}
-                    workerName={workers.find(w => w.id === drawTarget.contract.workerId)?.name}
+                    contract={liveDrawTarget.contract}
+                    installmentIndex={liveDrawTarget.index}
+                    workerName={workers.find(w => w.id === liveDrawTarget.contract.workerId)?.name}
                 />
             )}
 
@@ -336,15 +385,23 @@ function ContractsContent() {
                                 ยกเลิก
                             </button>
                             <button
-                                onClick={() => {
-                                    if (showDeleteConfirm) {
-                                        deleteContract(showDeleteConfirm)
-                                        if (selectedContractId === showDeleteConfirm) handleBackToOverview()
+                                disabled={busyActionKey === `delete-${showDeleteConfirm}`}
+                                onClick={async () => {
+                                    if (!showDeleteConfirm) return
+                                    const targetId = showDeleteConfirm
+                                    setBusyActionKey(`delete-${targetId}`)
+                                    try {
+                                        await deleteContract(targetId)
+                                        if (selectedContractId === targetId) handleBackToOverview()
                                         setShowDeleteConfirm(null)
                                         toast.success("ย้ายสัญญาไปที่ถังขยะแล้ว")
+                                    } catch (e: any) {
+                                        toast.error(e?.message || "ไม่สามารถลบสัญญาได้")
+                                    } finally {
+                                        setBusyActionKey(null)
                                     }
                                 }}
-                                className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition-colors shadow-lg shadow-red-500/20 text-sm cursor-pointer"
+                                className="flex-1 py-2.5 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 disabled:opacity-50 transition-colors shadow-lg shadow-red-500/20 text-sm cursor-pointer"
                             >
                                 ลบสัญญา
                             </button>
@@ -407,16 +464,24 @@ function ContractsContent() {
                             </button>
                             <button
                                 type="button"
+                                disabled={busyActionKey === `close-${closeConfirmTarget.contract.id}`}
                                 onClick={async () => {
                                     const c = closeConfirmTarget.contract
                                     const rem = closeConfirmTarget.remaining
-                                    await updateContract(c.id, { status: "Completed" })
-                                    setCloseConfirmTarget(null)
-                                    toast.success(`จบสัญญา ${c.documentNumber || ""} เรียบร้อย`, {
-                                        description: `ตัดยอดคงเหลือ ${fmtBaht(rem)} เรียบร้อย`
-                                    })
+                                    setBusyActionKey(`close-${c.id}`)
+                                    try {
+                                        await updateContract(c.id, { status: "Completed" })
+                                        setCloseConfirmTarget(null)
+                                        toast.success(`จบสัญญา ${c.documentNumber || ""} เรียบร้อย`, {
+                                            description: `ตัดยอดคงเหลือ ${fmtBaht(rem)} เรียบร้อย`
+                                        })
+                                    } catch (e: any) {
+                                        toast.error(e?.message || "ไม่สามารถจบสัญญาได้")
+                                    } finally {
+                                        setBusyActionKey(null)
+                                    }
                                 }}
-                                className="flex-1 py-2.5 rounded-xl font-bold bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/20 transition text-xs sm:text-sm text-center cursor-pointer"
+                                className="flex-1 py-2.5 rounded-xl font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white shadow-lg shadow-amber-600/20 transition text-xs sm:text-sm text-center cursor-pointer"
                             >
                                 ยืนยันจบสัญญา (ตัดยอด)
                             </button>
@@ -438,7 +503,7 @@ function ContractsContent() {
                     onBack={handleBackToOverview}
                     onSelectContract={handleSelectContract}
                     onEdit={handleEdit}
-                    onPreview={setPreviewContract}
+                    onPreview={(c) => setPreviewContractId(c.id)}
                     onToggleStatus={handleInitiateCloseContract}
                     onArchive={handleArchiveContract}
                     onUnarchive={handleUnarchiveContract}
@@ -447,6 +512,7 @@ function ContractsContent() {
                     onOpenDrawTarget={setDrawTarget}
                     onCancelDraw={handleCancelDraw}
                     onMarkPaidQuick={handleMarkPaidQuick}
+                    busyActionKey={busyActionKey}
                 />
             ) : (
                 /* Overview View: Cards Grid of Contracts (เปิดมาเห็นเป็น Card แต่ละอัน) */
@@ -778,7 +844,7 @@ function ContractsContent() {
                                         project={project}
                                         worker={worker}
                                         onClick={() => handleSelectContract(c.id)}
-                                        onPreview={() => setPreviewContract(c)}
+                                        onPreview={() => setPreviewContractId(c.id)}
                                         onEdit={() => handleEdit(c)}
                                         onArchive={() => handleArchiveContract(c)}
                                         onUnarchive={() => handleUnarchiveContract(c)}
@@ -865,7 +931,7 @@ function ContractsContent() {
                                                     type="button"
                                                     onClick={e => {
                                                         e.stopPropagation()
-                                                        setPreviewContract(c)
+                                                        setPreviewContractId(c.id)
                                                     }}
                                                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-border hover:bg-muted transition cursor-pointer"
                                                     title="ดูตัวอย่าง / พิมพ์"

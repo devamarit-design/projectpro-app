@@ -6,6 +6,6 @@ export const dynamic = 'force-dynamic'
 
 export async function GET() {
     return NextResponse.json({
-        version: packageJson.version
+        version: process.env.NEXT_PUBLIC_APP_VERSION || packageJson.version
     })
 }
